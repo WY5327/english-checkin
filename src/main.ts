@@ -1,22 +1,16 @@
 import './style.css'
 import {
   createIcons,
-  House,
-  Library,
   ScanLine,
   CalendarDays,
   UserRound,
-  ArrowUpRight,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
   Check,
   X,
   Heart,
-  RotateCw,
   Search,
-  List,
-  MoveRight,
   ArrowLeft,
   LogOut,
   RefreshCw,
@@ -40,22 +34,16 @@ const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!
 const app = $('#app')
 const icons = {
-  House,
-  Library,
   ScanLine,
   CalendarDays,
   UserRound,
-  ArrowUpRight,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
   Check,
   X,
   Heart,
-  RotateCw,
   Search,
-  List,
-  MoveRight,
   ArrowLeft,
   LogOut,
   RefreshCw,
@@ -98,11 +86,9 @@ const titles: Record<string, string> = {
 const books = Object.keys(labels)
 const data: Record<string, Word[]> = {}
 const nav = [
-  ['home', 'house', '首页'],
-  ['library', 'library', '词库'],
+  ['home', 'book-open', '背词'],
   ['test', 'scan-line', '检测'],
   ['records', 'calendar-days', '打卡'],
-  ['me', 'user-round', '我的'],
 ]
 let page = 'home',
   book = 'gk',
@@ -219,24 +205,21 @@ function weekStrip() {
   }).join('')}</div>`
 }
 function calendar() {
-  return `<div class="row"><h3>${+selected.slice(5, 7)} 月打卡</h3><div>${ib('prevWeek', 'chevron-left', '上周')}${ib('nextWeek', 'chevron-right', '下周')}</div></div>${weekStrip()}`
+  return `<div class="row"><h3>${selected.slice(0, 4)} 年 ${+selected.slice(5, 7)} 月 ${+selected.slice(-2)} 日</h3><div>${ib('prevWeek', 'chevron-left', '上周')}${ib('nextWeek', 'chevron-right', '下周')}</div></div>${weekStrip()}`
 }
-function timeLine(list: Attempt[]) {
-  return (
-    list
-      .map((q) =>
-        btn(
-          'detail:' + q.id,
-          `<span><b>${titles[q.book]} · ${score(q)} 分</b><small>${dateOf(q)}　${count(q)} 词</small></span>${icon('chevron-right')}`,
-          'entry',
-        ),
+function timeLine(list: Attempt[], includeDate = false) {
+  return list
+    .map((q) => {
+      const time = new Date(Date.parse(q.created_at!) + 28800000)
+        .toISOString()
+        .slice(11, 16)
+      return btn(
+        'detail:' + q.id,
+        `<span><b>${titles[q.book]} · ${score(q)} 分</b><small>${includeDate ? dateOf(q) + '　' : ''}${time}　${count(q)} 词</small></span>${icon('chevron-right')}`,
+        'entry',
       )
-      .join('') ||
-    `<div class="empty">${icon('calendar-days')}<b>${cloud.kind ? '当天还没有打卡' : db ? '登录查看打卡记录' : '当天还没有打卡'}</b><small>${cloud.kind ? '完成检测并交卷后会自动记录。' : db ? '学习者与陪伴者可查看。' : '完成检测后可保存到本机。'}</small>${cloud.kind ? '' : btn(db ? 'me' : 'test', db ? '账号登录' : '去检测', 'pill')}</div>`
-  )
-}
-function aside() {
-  return `<aside>${calendar()}<div class="summary"><span><b>${streak()}</b> 连续天数</span><span><b>${dates().size}</b> 累计天数</span></div><div class="row"><h3>最近打卡</h3>${ib('records', 'arrow-up-right', '全部打卡')}</div>${timeLine(cloud.records.slice(0, 4))}</aside>`
+    })
+    .join('')
 }
 function wave() {
   return `<svg viewBox="0 0 600 280" preserveAspectRatio="none" class="wave" aria-hidden="true">${Array.from({ length: 48 }, (_, i) => `<path d="M-50 ${185 + i * 2} C 165 ${310 - i * 5} 242 ${220 + i * 5} 365 ${145 + i * 1.9} S 465 ${-65 + i * 6} 690 ${155 + i * 2}" />`).join('')}</svg>`
@@ -249,7 +232,7 @@ function bookList() {
     .map((k, i) =>
       btn(
         'openBook:' + k,
-        `${cover(i)}<span><b>${labels[k]}</b><small>${titles[k]}　${data[k].length.toLocaleString()} 词</small></span><span class="last">第 ${(pos[k] || 0) + 1} 词</span>${icon('chevron-right')}`,
+        `${cover(i)}<span><b>${labels[k]}</b><small>${titles[k]}　${data[k].length.toLocaleString()} 词</small></span><span class="last">${pos[k] === undefined ? '' : '第 ' + (pos[k] + 1) + ' 词'}</span>${icon('chevron-right')}`,
         'bookrow',
       ),
     )
@@ -263,18 +246,15 @@ function home() {
     weekday: 'long',
     timeZone: 'UTC',
   })
-  return `<header class="row"><div><small>${date}</small><h1>${reader() ? '学习动态' : 'Today'}</h1></div>${ib('me', 'user-round', '我的', 'avatar')}</header>
- ${
-   reader()
-     ? records()
-     : `<div class="stack"><div class="feature" id="swipe">${wave()}
- <div class="row"><b>${icon('book-open')} ${labels[book]}</b><span>${at() + 1} / ${words().length}</span></div>
- <h2>${esc(w)}</h2><div class="ipa">${p ? '/' + esc(p) + '/' : ''} ${parts(groups)}</div>
- <div class="row">${btn('openBook:' + book, '进入词库' + icon('arrow-right'), 'pill white')}<div class="dots">${books.map((k) => btn('switch:' + k, '', k === book ? 'active' : '', labels[k])).join('')}</div></div>
- </div></div>
- <div class="row section"><h3>我的词库</h3>${btn('library', '全部词库 ' + icon('arrow-up-right'), 'sub')}</div>${bookList()}`
- }
- <div class="mobileOnly">${reader() ? '' : aside()}</div>`
+  return `<header class="row"><div><small>${date}</small><h1>Today</h1></div>${ib('me', 'user-round', '我的', 'avatar')}</header>
+  <div class="desk">
+    <div class="stack"><div class="feature" id="swipe">${wave()}
+    <div class="row"><b>${icon('book-open')} ${labels[book]}</b><span>${at() + 1} / ${words().length}</span></div>
+    <h2>${esc(w)}</h2><div class="ipa">${p ? '/' + esc(p) + '/' : ''} ${parts(groups)}</div>
+    <div class="row">${btn('study:' + book, (pos[book] === undefined ? '开始背词' : '继续背词') + icon('arrow-right'), 'pill white')}<div class="dots">${books.map((k) => btn('switch:' + k, '', k === book ? 'active' : '', labels[k])).join('')}</div></div>
+    </div></div>
+    <section class="shelf"><h3>我的词库</h3>${bookList()}</section>
+  </div>`
 }
 const tabs = () =>
   `<div class="tabs">${books.map((k) => btn('switch:' + k, labels[k].replace('大学英语', ''), k === book ? 'picked' : '')).join('')}</div>`
@@ -322,16 +302,16 @@ function study() {
         `<span class="sense"><b>${esc(part || '其他')}</b><span>${esc(indices.map((i) => meanings[i]).join('，'))}</span></span>`,
     )
     .join('')
-  return `<div class="row">${ib('library', 'arrow-left', '返回词库')}<b>${labels[book]}</b>${ib('library', 'list', '单词列表')}</div>
+  return `<div class="row">${ib('library', 'arrow-left', '返回词库')}<b>${labels[book]}</b><small>${at() + 1} / ${words().length}</small></div>
  <div class="flip" id="swipe">${btn('flip', `<span class="face front">${wave()}<strong>${esc(word)}</strong>${ipa ? '<span>/' + esc(ipa) + '/</span>' : ''}${parts(groups)}<small>轻触查看释义</small></span><span class="face back"><strong>${esc(word)}</strong><span class="definitions">${definitions}</span></span>`, 'card')}</div>
- <input type="range" aria-label="跳转到单词" id="range" min="1" max="${words().length}" value="${at() + 1}"><div class="row"><small>${at() + 1}</small>${reader() ? '' : '<small>已记录今日进度</small>'}<small>${words().length}</small></div>
- <div class="controls">${ib('prev', 'skip-back', '上一个')}${ib('flip', 'rotate-cw', '翻面', 'big')}${ib('next', 'skip-forward', '下一个')}</div>
- <div class="center">${btn('test', '去检测 ' + icon('move-right'), 'sub')}</div>`
+ <input type="range" aria-label="跳转到单词" id="range" min="1" max="${words().length}" value="${at() + 1}">
+ <div class="controls">${ib('prev', 'skip-back', '上一个')}<small>${reader() ? '' : '已记录今日进度'}</small>${ib('next', 'skip-forward', '下一个')}</div>
+`
 }
 function testPage() {
   if (!quiz)
-    return `<h1>背诵检测</h1>${tabs()}<div class="album row">${cover(books.indexOf(book))}<div><h2>${titles[book]}</h2><small>形近词选择 10 题 · 中文释义 10 题</small></div></div>
- <form id="start"><h3>检测范围</h3><p>共 ${words().length} 词，至少选择 10 词</p><div class="fields">${['lo', 'hi'].map((n, i) => `<label>${i ? '结束序号' : '起始序号'}<input type="number" required min="1" max="${words().length}" name="${n}" value="${Math.min(words().length - 49, Math.max(1, at() - 48)) + i * 49}"></label>`).join('')}</div>
+    return `<h1>背诵检测</h1>${tabs()}<p class="format">形近词选择 10 题 · 中文释义 10 题</p>
+ <form id="start"><h3>检测范围</h3><small>共 ${words().length} 词，至少选择 10 词</small><div class="fields">${['lo', 'hi'].map((n, i) => `<label>${i ? '结束序号' : '起始序号'}<input type="number" required min="1" max="${words().length}" name="${n}" value="${Math.min(words().length - 49, Math.max(1, at() - 48)) + i * 49}"></label>`).join('')}</div>
  <button class="pill wide">开始检测 ${icon('arrow-right')}</button><p>${learner() ? '交卷后自动打卡，陪伴者可查看成绩、错题和心得。' : db ? '当前为试做模式，成绩仅本次可见，不计入打卡。' : '检测结束可选择本机打卡，记录仅保存在当前浏览器。'}</p></form>`
   const q = quiz,
     idx = q.items.findIndex((a) => a.pending || a.answer === undefined),
@@ -398,27 +378,19 @@ function dailyProgress() {
         'bookrow daily',
       )
     })
-  return `<section class="progress"><div class="row"><h3>背词进度</h3><small>${selected}</small></div>${rows.join('') || '<p>这一天还没有背词记录。</p>'}</section>`
+  return `<section class="progress"><h3>背词进度</h3>${rows.join('') || '<p>这一天还没有背词记录。</p>'}</section>`
 }
 function records() {
-  return `<div class="row"><h1>${reader() ? '打卡记录' : !cloud.kind ? '本机打卡' : '我的打卡'}</h1>${cloud.kind ? ib('refresh', 'refresh-cw', '刷新记录') : ''}</div>${calendar()}<div class="summary"><span><b>${streak()}</b> 连续天数</span><span><b>${dates().size}</b> 累计天数</span></div>
- ${dailyProgress()}<h3>当天检测</h3>${timeLine(cloud.records.filter((x) => dateOf(x) === selected))}
- ${
-   cloud.records.length
-     ? `<h3 class="section">历史成绩</h3><div class="bars">${cloud.records
-         .slice(0, 14)
-         .reverse()
-         .map((x) =>
-           btn(
-             'detail:' + x.id,
-             `<i style="height:${score(x)}px"></i>${score(x)}`,
-             'bar',
-             dateOf(x),
-           ),
-         )
-         .join('')}</div>${timeLine(cloud.records)}`
-     : ''
- }`
+  const attempts = cloud.records.filter((q) => dateOf(q) === selected)
+  const history = cloud.records.filter((q) => dateOf(q) !== selected)
+  const recent = cloud.records.slice(0, 14).reverse()
+  return `<div class="row"><h1>${reader() ? '学习动态' : cloud.kind ? '我的打卡' : '本机打卡'}</h1>${cloud.kind ? ib('refresh', 'refresh-cw', '刷新记录') : ''}</div>
+  <div class="journal">
+    <section>${calendar()}<div class="summary"><span><b>${streak()}</b> 连续打卡天数</span><span><b>${dates().size}</b> 累计打卡天数</span></div></section>
+    <div>${dailyProgress()}<h3>当天检测</h3>${timeLine(attempts) || '<p>当天没有检测记录。</p>'}</div>
+  </div>
+  ${history.length ? `<details class="history"><summary>其他日期的成绩</summary>${timeLine(history, true)}</details>` : ''}
+  ${recent.length > 1 ? `<section class="trend"><h3>最近 ${recent.length} 次成绩趋势</h3><div class="bars">${recent.map((q) => `<span class="bar" title="${dateOf(q)} · ${score(q)} 分"><i style="height:${score(q)}px"></i>${score(q)}</span>`).join('')}</div></section>` : ''}`
 }
 function info() {
   const q = detail!,
@@ -442,7 +414,6 @@ function me() {
  <p class="section">Wordmark　·　<a href="./ECDICT-LICENSE.txt">ECDICT 词库授权</a></p>`
 }
 function render(scroll = true) {
-  const focus = ['study', 'test', 'detail'].includes(page)
   const pages: Record<string, () => string> = {
     home,
     study,
@@ -452,24 +423,24 @@ function render(scroll = true) {
     detail: info,
     me,
   }
+  const active =
+    page === 'test'
+      ? 'test'
+      : ['detail', 'records'].includes(page)
+        ? 'records'
+        : 'home'
   const navHtml = nav
     .map(([id, ic, label]) =>
       btn(
         id,
         icon(ic) + '<span>' + label + '</span>',
-        (page === 'study'
-          ? 'library'
-          : page === 'detail'
-            ? 'records'
-            : page) === id
-          ? 'active'
-          : '',
+        active === id ? 'active' : '',
         label,
       ),
     )
     .join('')
-  app.innerHTML = `<div class="layout ${focus || page === 'records' || (reader() && page === 'home') ? 'focus' : ''}"><nav>${btn('home', '<img src="./mark.svg" alt="">Wordmark', 'brand')}<div>${navHtml}</div></nav>
- <main class="${page}">${pages[page]()}</main>${focus || page === 'records' || (reader() && page === 'home') ? '' : aside()}</div>`
+  app.innerHTML = `<div class="layout"><nav><span class="brand"><img src="./mark.svg" alt="">Wordmark</span><div>${navHtml}</div></nav>
+  <main class="${page}">${pages[page]()}</main></div>`
   if (page === 'library') results()
   draw()
   if (scroll) window.scrollTo(0, 0)
@@ -514,7 +485,7 @@ async function refresh() {
 }
 async function action(a: string, v: string, form?: FormData) {
   const n = Number(v)
-  if (nav.some((x) => x[0] === a)) {
+  if (nav.some((x) => x[0] === a) || a === 'library' || a === 'me') {
     if (a === 'records' && page !== 'detail') {
       selected = day()
       week = 0
@@ -623,7 +594,7 @@ async function action(a: string, v: string, form?: FormData) {
       saveQuiz()
       selected = day()
       week = 0
-      go('detail')
+      go('records')
       say(db ? '打卡成功' : '已保存到本机')
       break
     case 'detail':
@@ -687,7 +658,7 @@ async function action(a: string, v: string, form?: FormData) {
       }
       await refresh()
       loadState()
-      go('home')
+      go(reader() ? 'records' : 'home')
       break
     }
     case 'logout':
@@ -832,6 +803,7 @@ async function init() {
       say('云端连接失败，当前为访客模式')
     }
   loadState()
+  if (reader()) page = 'records'
   if (learner()) syncPosition()
   render()
 }

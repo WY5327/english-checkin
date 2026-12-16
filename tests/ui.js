@@ -24,9 +24,23 @@ try {
   await page.clock.setFixedTime(new Date('2026-12-15T15:59:00Z'))
   await page.goto(process.argv[2] || 'http://localhost:5188/english-checkin/')
   await page.waitForSelector('.feature')
+  assert.deepEqual(await page.locator('nav button').allInnerTexts(), [
+    '背词',
+    '检测',
+    '打卡',
+  ])
+  assert.equal(await page.locator('aside, .week, .entry').count(), 0)
+  assert.equal(await page.locator('[data-go="openBook:gk"]').count(), 1)
   await shot('pc')
   await page.setViewportSize({ width: 390, height: 844 })
   await shot('phone')
+  await go('me')
+  await page.waitForSelector('main.me')
+  await go('home')
+  await go('study:gk')
+  assert.equal(await page.locator('[data-go="library"]').count(), 1)
+  assert.equal(await page.locator('[data-go="flip"]').count(), 1)
+  await go('home')
   for (const [key, title] of [
     ['cet4', 'CET-4'],
     ['cet6', 'CET-6'],
@@ -90,6 +104,7 @@ try {
     /第 2 词/,
   )
   await go('test')
+  await shot('start')
   await page.fill('[name="lo"]', '1')
   await page.fill('[name="hi"]', '14')
   await page.locator('#start button').click()
@@ -111,10 +126,14 @@ try {
   assert.match(await page.locator('main').innerText(), /14 词/)
   await page.fill('#note', '本机记录测试 <b>原文</b>')
   await go('submit')
-  await page.waitForSelector('.detail')
+  await page.waitForSelector('.records')
+  assert.equal(await page.locator('.entry').count(), 1)
   await page.reload()
   await go('records')
   await shot('records')
+  await go('date:2026-12-15')
+  assert.equal(await page.locator('.entry').count(), 1)
+  await page.locator('.history summary').click()
   await page.locator('.entry').first().click()
   assert.match(await page.locator('.wrap').innerText(), /本机记录测试 <b>原文/)
   await go('home')
