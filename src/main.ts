@@ -258,12 +258,76 @@ function home() {
 }
 const tabs = () =>
   `<div class="tabs">${books.map((k) => btn('switch:' + k, labels[k].replace('大学英语', ''), k === book ? 'picked' : '')).join('')}</div>`
+const themes = [
+  ['经典白', '#ffffff', '#1e1f21'],
+  ['薄荷绿', '#e3f5ee', '#165e50'],
+  ['晴空蓝', '#e5f1ff', '#204f87'],
+  ['丁香紫', '#f0ebff', '#584187'],
+  ['樱花粉', '#ffebf2', '#923f62'],
+  ['蜜桃橙', '#ffede1', '#924726'],
+  ['奶油黄', '#fff5cf', '#74500f'],
+  ['鼠尾草', '#edf3df', '#435f2f'],
+] as const
+const themeKey = 'wordmark-theme'
+function applyTheme(index: number) {
+  const [, canvas, ink] = themes[index] ?? themes[0]
+  const root = document.documentElement
+  root.style.setProperty('--canvas', canvas)
+  root.style.setProperty('--ink', ink)
+  root.classList.toggle('tinted', canvas !== '#ffffff')
+  $('meta[name="theme-color"]').setAttribute('content', canvas)
+  document.querySelectorAll('[data-go^="theme:"]').forEach((el) => {
+    el.setAttribute(
+      'aria-pressed',
+      String(el.getAttribute('data-go') === 'theme:' + index),
+    )
+  })
+}
+function palette() {
+  return `<dialog id="palette" aria-labelledby="palette-title">
+    <div class="row"><h3 id="palette-title">页面配色</h3>${ib('closePalette', 'x', '关闭配色')}</div>
+    <div class="swatches">${themes
+      .map(
+        ([name, bg, ink], i) =>
+          `<button type="button" data-go="theme:${i}" style="--sample:${bg};--tone:${ink}" aria-pressed="${i === Number(localStorage.getItem(themeKey))}">
+        <span>${icon('check')}</span>${name}
+      </button>`,
+      )
+      .join('')}</div>
+  </dialog>`
+}
+const completionKey = () => key() + '-done-' + book
+function completedWords(): Set<number> {
+  return new Set(JSON.parse(localStorage.getItem(completionKey()) || '[]'))
+}
+function changeCompletion(input: HTMLInputElement) {
+  const completed = completedWords()
+  const index = Number(input.value)
+  if (input.checked) completed.add(index)
+  else completed.delete(index)
+  try {
+    localStorage.setItem(completionKey(), JSON.stringify([...completed]))
+    $('#completed').textContent = String(completed.size)
+  } catch {
+    input.checked = !input.checked
+    say('无法保存完成状态，请检查浏览器存储空间')
+  }
+}
 function library() {
-  return `<h1>单词库</h1>${tabs()}<div class="row album">${cover(books.indexOf(book))}<div><h2>${titles[book]}</h2><small>${words().length} 词</small>${btn('study:' + book, icon('play') + ' 从第 ' + (at() + 1) + ' 词开始', 'pill')}</div></div><label class="search">${icon('search')}<input id="search" placeholder="搜索单词、中文或序号" autocomplete="off"></label><div id="list"></div>`
+  return `<div class="row library-heading"><h1>单词库</h1>
+    <button type="button" class="palette-button" data-go="palette" aria-haspopup="dialog"><span aria-hidden="true"><i></i><i></i><i></i></span>配色</button></div>
+    ${palette()}${tabs()}
+    <div class="row album">${cover(books.indexOf(book))}<div>
+      <h2>${titles[book]}</h2>
+      <small aria-live="polite">已完成 <b id="completed">${completedWords().size}</b> / ${words().length} 词</small>
+      ${btn('study:' + book, icon('play') + ' 从第 ' + (at() + 1) + ' 词开始', 'pill')}
+    </div></div>
+    <label class="search">${icon('search')}<input id="search" placeholder="搜索单词、中文或序号" autocomplete="off"></label><div id="list"></div>`
 }
 let limit = 50
 function results() {
   const text = ($<HTMLInputElement>('#search').value || '').toLowerCase().trim()
+  const completed = completedWords()
   const hits = words()
     .map((w, i) => ({ w, i }))
     .filter(
@@ -276,12 +340,13 @@ function results() {
   $('#list').innerHTML =
     hits
       .slice(0, limit)
-      .map(({ w, i }) =>
-        btn(
-          'word:' + i,
-          `<small>${i + 1}</small><b>${esc(w[0])}</b><span>${esc(w[2].slice(0, 2).join('，'))}</span>`,
-          'line',
-        ),
+      .map(
+        ({ w, i }) =>
+          `<div class="word-row">${btn(
+            'word:' + i,
+            `<small>${i + 1}</small><b>${esc(w[0])}</b><span>${esc(w[2].slice(0, 2).join('，'))}</span>`,
+            'line',
+          )}<label class="completion"><input type="checkbox" value="${i}" aria-label="${esc(w[0])} 已完成" ${completed.has(i) ? 'checked' : ''}></label></div>`,
       )
       .join('') +
       (hits.length > limit ? btn('more', '显示更多', 'pill') : '') ||
@@ -495,6 +560,21 @@ async function action(a: string, v: string, form?: FormData) {
     return
   }
   switch (a) {
+    case 'palette':
+      $<HTMLDialogElement>('#palette').showModal()
+      break
+    case 'closePalette':
+      $<HTMLDialogElement>('#palette').close()
+      break
+    case 'theme':
+      applyTheme(n)
+      $<HTMLDialogElement>('#palette').close()
+      try {
+        localStorage.setItem(themeKey, v)
+      } catch {
+        say('配色仅在本次打开时生效')
+      }
+      break
     case 'openBook':
     case 'switch':
       book = v
@@ -752,6 +832,7 @@ app.oninput = (e) => {
 }
 app.onchange = (e) => {
   const input = e.target as HTMLInputElement
+  if (input.type === 'checkbox') changeCompletion(input)
   if (input.id === 'range') jump(Number(input.value) - 1)
 }
 document.onkeydown = (e) => {
@@ -785,6 +866,7 @@ document.onkeydown = (e) => {
 }
 window.addEventListener('online', syncPosition)
 async function init() {
+  applyTheme(Number(localStorage.getItem(themeKey)))
   app.innerHTML = '<div class="loading">Wordmark</div>'
   try {
     await Promise.all(
