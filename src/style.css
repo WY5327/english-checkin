@@ -24,7 +24,7 @@
   --border: #ececee;
   --paper: #f6f7f8;
   --ink: #1e1f21;
-  --canvas: #fff;
+  --canvas: #ffebf2;
   --hover: #f1f2f4;
 }
 :root.tinted {
@@ -656,7 +656,17 @@ label input {
   text-align: left;
   column-gap: 10px;
 }
-.line span {
+.line .term {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 8px;
+}
+.line .parts {
+  color: var(--grey);
+  font-size: 12px;
+}
+.line .gloss {
   color: var(--grey);
   font-size: 13px;
   text-align: right;
@@ -856,6 +866,23 @@ input[type='range'] {
   margin: 12px 0;
   font-size: 18px;
   font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.option.revealed {
+  align-items: center;
+  padding: 10px 16px;
+  gap: 14px;
+  margin: 9px 0;
+}
+.revealed .meaning {
+  display: block;
+  font-size: 14px;
+  font-weight: 450;
+  line-height: 1.55;
+  margin-top: 2px;
+}
+.revealed:not(.picked) .meaning {
+  color: var(--grey);
 }
 .option svg {
   margin-left: auto;
@@ -864,8 +891,10 @@ input[type='range'] {
   color: white;
 }
 .wrong {
-  text-decoration: line-through;
   background: var(--paper);
+}
+.wrong b {
+  text-decoration: line-through;
 }
 .feedback {
   margin-top: 24px;
@@ -1122,6 +1151,12 @@ summary {
   .question {
     margin: 30px 0;
     font-size: 25px;
+  }
+  .test:has(.revealed) .question {
+    margin: 18px 0;
+  }
+  .feedback {
+    scroll-margin-bottom: calc(86px + env(safe-area-inset-bottom));
   }
   .flip {
     height: min(43vh, 390px);

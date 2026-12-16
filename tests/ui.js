@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 mkdirSync('work', { recursive: true })
 const browser = await chromium.launch({ channel: 'msedge', headless: true })
 try {
@@ -24,6 +24,10 @@ try {
   await page.clock.setFixedTime(new Date('2026-12-15T15:59:00Z'))
   await page.goto(process.argv[2] || 'http://localhost:5188/english-checkin/')
   await page.waitForSelector('.feature')
+  assert.equal(
+    await page.locator('meta[name="theme-color"]').getAttribute('content'),
+    '#ffebf2',
+  )
   assert.deepEqual(await page.locator('nav button').allInnerTexts(), [
     '背词',
     '检测',
@@ -38,6 +42,10 @@ try {
   assert.equal(await themeButton.innerText(), '')
   assert.equal(await themeButton.locator('svg').count(), 1)
   await themeButton.click()
+  assert.equal(
+    await page.locator('.swatches [aria-pressed=true]').innerText(),
+    '樱花粉',
+  )
   assert.equal(await page.locator('.swatches button').count(), 8)
   await shot('palette')
   await go('closePalette')
@@ -65,12 +73,18 @@ try {
     assert.equal(await page.locator('.album h2').innerText(), title)
     await page.locator('.tabs .picked[data-go="switch:' + key + '"]').waitFor()
     await page.locator('#list .line').first().waitFor()
+    assert.equal(await page.locator('#list .line .parts').count(), 50)
     await shot('library-' + key)
     if (key !== 'gk') await go('back')
   }
   const box = (i) => page.locator('.completion input[value="' + i + '"]')
+  assert.equal(
+    await page.locator('.line .parts').nth(1).innerText(),
+    'vt. · n.',
+  )
   await box(0).check()
   await page.fill('#search', 'ability')
+  assert.equal(await page.locator('.line .parts').first().innerText(), 'n.')
   await box(2).check()
   assert.equal(await page.locator('#completed').textContent(), '2')
   assert.equal(await page.inputValue('#search'), 'ability')
@@ -106,6 +120,14 @@ try {
   await go('home')
   await go('palette')
   await go('theme:0')
+  await page.reload()
+  await page.waitForSelector('.feature')
+  assert.equal(
+    await page.locator('meta[name="theme-color"]').getAttribute('content'),
+    '#ffffff',
+  )
+  await go('palette')
+  await go('theme:4')
   await go('openBook:gk')
   await go('study:gk')
   assert.match(await page.locator('.front .parts').innerText(), /vi\. · vt\./)
@@ -179,10 +201,25 @@ try {
   await go('back')
   assert.equal(await page.inputValue('[name="hi"]'), '14')
   await page.locator('#start button').click()
+  const dictionary = new Map(
+    JSON.parse(readFileSync('public/gk.json', 'utf8')).map(
+      ([word, , meanings]) => [word, meanings.join('，')],
+    ),
+  )
   for (let i = 0; i < 20; i++) {
     if (i === 0) await shot('test')
-    if (i < 10) await page.locator('.option').first().click()
-    else {
+    if (i < 10) {
+      assert.equal(await page.locator('.option .meaning').count(), 0)
+      await page.locator('.option').first().click()
+      const options = await page.locator('.revealed b').allTextContents()
+      assert.equal(options.length, 4)
+      assert.deepEqual(
+        await page.locator('.revealed .meaning').allTextContents(),
+        options.map((word) => dictionary.get(word)),
+      )
+      assert.equal(await page.locator('.revealed.picked').count(), 1)
+      if (i === 0) await shot('explanations')
+    } else {
       await page.fill('[name=answer]', '错')
       if (i === 10) {
         await go('back')

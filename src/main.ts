@@ -280,8 +280,11 @@ const themes = [
   ['鼠尾草', '#edf3df', '#435f2f'],
 ] as const
 const themeKey = 'wordmark-theme'
+const defaultTheme = 4 // 樱花粉
+let activeTheme = defaultTheme
 function applyTheme(index: number) {
-  const [, canvas, ink] = themes[index] ?? themes[0]
+  activeTheme = themes[index] ? index : defaultTheme
+  const [, canvas, ink] = themes[activeTheme]
   const root = document.documentElement
   root.style.setProperty('--canvas', canvas)
   root.style.setProperty('--ink', ink)
@@ -290,7 +293,7 @@ function applyTheme(index: number) {
   document.querySelectorAll('[data-go^="theme:"]').forEach((el) => {
     el.setAttribute(
       'aria-pressed',
-      String(el.getAttribute('data-go') === 'theme:' + index),
+      String(el.getAttribute('data-go') === 'theme:' + activeTheme),
     )
   })
 }
@@ -300,7 +303,7 @@ function palette() {
     <div class="swatches">${themes
       .map(
         ([name, bg, ink], i) =>
-          `<button type="button" data-go="theme:${i}" style="--sample:${bg};--tone:${ink}" aria-pressed="${i === Number(localStorage.getItem(themeKey))}">
+          `<button type="button" data-go="theme:${i}" style="--sample:${bg};--tone:${ink}" aria-pressed="${i === activeTheme}">
         <span>${icon('check')}</span>${name}
       </button>`,
       )
@@ -354,7 +357,7 @@ function results() {
         ({ w, i }) =>
           `<div class="word-row">${btn(
             'word:' + i,
-            `<small>${i + 1}</small><b>${esc(w[0])}</b><span>${esc(w[2].slice(0, 2).join('，'))}</span>`,
+            `<small>${i + 1}</small><span class="term"><b>${esc(w[0])}</b>${parts(w[3])}</span><span class="gloss">${esc(w[2].slice(0, 2).join('，'))}</span>`,
             'line',
           )}<label class="completion"><input type="checkbox" value="${i}" aria-label="${esc(w[0])} 已完成" ${completed.has(i) ? 'checked' : ''}></label></div>`,
       )
@@ -411,24 +414,24 @@ function testPage() {
  ${
    mc
      ? current.choices
-         .map((id, k) =>
-           btn(
-             'choose:' + id,
-             `<small>${'ABCD'[k]}</small>${esc(bank[id][0])}${done && id === current.index ? icon('check') : ''}`,
-             'option ' +
-               (done
-                 ? id === current.index
-                   ? 'picked'
-                   : current.answer === bank[id][0]
-                     ? 'wrong'
-                     : ''
-                 : ''),
-           ),
-         )
+         .map((id, k) => {
+           const [word, , meanings] = bank[id]
+           const label = `<small>${'ABCD'[k]}</small>`
+           if (!done) return btn('choose:' + id, label + esc(word), 'option')
+           const correct = id === current.index
+           const state = correct
+             ? 'picked'
+             : current.answer === word
+               ? 'wrong'
+               : ''
+           return `<div class="option revealed ${state}">${label}
+             <span><b>${esc(word)}</b><span class="meaning">${esc(meanings.join('，'))}</span></span>
+             ${correct ? icon('check') : ''}</div>`
+         })
          .join('')
      : `<form id="answer"><input name="answer" aria-label="中文释义" autocomplete="off" required maxlength="100" placeholder="写出一个中文义项" ${done ? 'disabled' : ''} value="${esc(current.answer ?? answerDraft)}">${done ? '' : '<button class="pill wide">确认答案</button>'}</form>`
  }
- ${done ? `<div class="feedback ${current.correct ? '' : 'shake'}"><b>${icon(current.correct ? 'check' : 'x')} ${current.correct ? '回答正确' : '回答错误'}</b><p>${esc(w[0])}　${esc(w[2].join('，'))}</p>${btn('advance', i === 19 ? '查看成绩' : '下一题', 'pill wide')}</div>` : ''}`
+ ${done ? `<div class="feedback ${current.correct ? '' : 'shake'}"><b>${icon(current.correct ? 'check' : 'x')} ${current.correct ? '回答正确' : '回答错误'}</b>${mc ? '' : `<p>${esc(w[0])}　${esc(w[2].join('，'))}</p>`}${btn('advance', i === 19 ? '查看成绩' : '下一题', 'pill wide')}</div>` : ''}`
 }
 function finish(q: Attempt) {
   return `${heading('检测完成')}${report(q)}${learner() || !db ? `<textarea id="note" placeholder="今天的心得（选填）" maxlength="500">${esc(q.note)}</textarea>${!db ? '<p>仅保存在这台设备的当前浏览器，其他使用此浏览器的人也可看到。清除网站数据会丢失记录。</p>' : ''}${btn('submit', db ? '交卷并打卡' : '保存本机打卡', 'pill wide')}${!db ? btn('trial', '结束试做，不保存', 'sub wide') : ''}` : btn('submit', '结束试做', 'pill wide')}`
@@ -958,7 +961,7 @@ document.onkeydown = (e) => {
 }
 window.addEventListener('online', syncPosition)
 async function init() {
-  applyTheme(Number(localStorage.getItem(themeKey)))
+  applyTheme(Number(localStorage.getItem(themeKey) ?? defaultTheme))
   app.innerHTML = '<div class="loading">Wordmark</div>'
   try {
     await Promise.all(
