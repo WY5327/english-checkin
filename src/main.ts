@@ -269,7 +269,7 @@ function home() {
     weekday: 'long',
     timeZone: 'UTC',
   })
-  return `<header class="row"><div class="home-title">${trail.length ? backButton() : ''}<div><small>${date}</small><h1>${esc(profile.name) || 'Today'}</h1></div></div>
+  return `<header class="row"><div class="home-title">${trail.length ? backButton() : ''}${profile.photo ? avatar() : ''}<div><small>${date}</small><h1>${esc(profile.name) || 'Today'}</h1></div></div>
     <div class="home-actions">
       <button type="button" class="circle" data-go="palette" aria-label="切换页面主题" aria-haspopup="dialog" aria-controls="palette">${icon('palette')}</button>
     </div>
@@ -630,7 +630,7 @@ function render(scroll = true) {
     .map(([id, ic, label]) =>
       btn(
         id,
-        (id === 'me' ? avatar() : icon(ic)) + '<span>' + label + '</span>',
+        icon(ic) + '<span>' + label + '</span>',
         active === id ? 'active' : '',
         label,
       ),
@@ -1121,7 +1121,7 @@ app.onchange = async (e) => {
     try {
       const src = await avatarFrom(input.files[0])
       portrait.firstElementChild!.outerHTML = avatar(src)
-      hint.textContent = '保存后，所有页面都会使用这个头像。'
+      hint.textContent = '保存后，头像会显示在首页和个人资料里。'
     } catch {
       hint.textContent = '无法读取图片，请更换一张图片。'
     } finally {
