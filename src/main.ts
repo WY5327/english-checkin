@@ -809,7 +809,7 @@ function render(scroll = true) {
     records,
     detail: info,
     me,
-    assistant: () => assistantPage(heading('AI 助手'), esc),
+    assistant: () => assistantPage(heading('AI 助手'), esc, avatar()),
     errors: errorBook,
   }
   const active =

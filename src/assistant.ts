@@ -6,12 +6,24 @@ let draft = ''
 let pending: AbortController | null = null
 let error = ''
 
-export function assistantPage(heading: string, escape: (value: string) => string) {
+export function assistantPage(
+  heading: string,
+  escape: (value: string) => string,
+  avatar: string,
+) {
   return heading + `
   <section class="assistant-panel" aria-label="聊天">
     <div class="chat-log" role="log" aria-label="对话">
       ${messages.length
-        ? messages.map(({role,content}) => `<div class="chat-message ${role}"><small>${role === 'user' ? '你' : 'AI 助手'}</small><div class="wrap">${escape(content)}</div></div>`).join('')
+        ? messages.map(({ role, content }) => role === 'user'
+          ? `<div class="chat-message user">
+            <div class="chat-bubble wrap">${escape(content)}</div>
+            <span class="chat-avatar" role="img" aria-label="我的头像">${avatar}</span>
+          </div>`
+          : `<div class="chat-message assistant">
+            <small>学长</small>
+            <div class="chat-bubble wrap">${escape(content)}</div>
+          </div>`).join('')
         : '<p>可以用中文或英文提问。</p>'}
     </div>
     <div class="chat-status" role="status">${pending ? '正在回复…' : error || (!endpoint ? 'AI 服务尚未连接。' : '')}</div>
