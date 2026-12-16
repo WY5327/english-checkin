@@ -43,11 +43,18 @@ try {
   await go('closePalette')
   await go('me')
   await page.waitForSelector('main.me')
-  await go('home')
+  await go('back')
+  assert.equal(await page.locator('[data-go="back"]').count(), 0)
   await go('study:gk')
-  assert.equal(await page.locator('[data-go="library"]').count(), 1)
+  assert.equal(await page.locator('[data-go="back"]').count(), 1)
   assert.equal(await page.locator('[data-go="flip"]').count(), 1)
+  await go('back')
+  await page.waitForSelector('.feature')
+  await go('test')
   await go('home')
+  await go('back')
+  await page.waitForSelector('#start')
+  await go('back')
   for (const [key, title] of [
     ['cet4', 'CET-4'],
     ['cet6', 'CET-6'],
@@ -59,7 +66,7 @@ try {
     await page.locator('.tabs .picked[data-go="switch:' + key + '"]').waitFor()
     await page.locator('#list .line').first().waitFor()
     await shot('library-' + key)
-    if (key !== 'gk') await go('home')
+    if (key !== 'gk') await go('back')
   }
   const box = (i) => page.locator('.completion input[value="' + i + '"]')
   await box(0).check()
@@ -99,13 +106,14 @@ try {
   await go('home')
   await go('palette')
   await go('theme:0')
+  await go('openBook:gk')
   await go('study:gk')
   assert.match(await page.locator('.front .parts').innerText(), /vi\. · vt\./)
   await shot('word')
   await go('flip')
   await shot('flip')
   await go('next')
-  await go('library')
+  await go('back')
   assert.match(await page.locator('.album button').innerText(), /第 2 词/)
   await page.fill('#search', 'abandon')
   await page.locator('.line').first().click()
@@ -113,6 +121,15 @@ try {
   assert.match(await page.locator('.sense').first().textContent(), /^vt\.放弃/)
   assert.match(await page.locator('.sense').last().textContent(), /^n\.放任/)
   await shot('abandon')
+  await go('back')
+  assert.equal(await page.inputValue('#search'), 'abandon')
+  await page.fill('#search', '')
+  await page.locator('.line').nth(29).scrollIntoViewIfNeeded()
+  const scroll = await page.evaluate(() => scrollY)
+  await page.locator('.line').nth(29).click()
+  await go('back')
+  assert.equal(await page.evaluate(() => scrollY), scroll)
+  await go('word:1')
   await go('records')
   assert.equal(await page.locator('.daily').count(), 1)
   assert.match(
@@ -139,6 +156,11 @@ try {
   await go('resume:gk')
   assert.equal(await page.locator('.front strong').innerText(), 'abandon')
   await go('next')
+  await go('back')
+  assert.equal(
+    await page.locator('.week .picked').getAttribute('data-go'),
+    'date:2026-12-15',
+  )
   await go('records')
   assert.match(
     await page.locator('[data-go="resume:gk"]').innerText(),
@@ -153,17 +175,30 @@ try {
   await shot('start')
   await page.fill('[name="lo"]', '1')
   await page.fill('[name="hi"]', '14')
+  await go('records')
+  await go('back')
+  assert.equal(await page.inputValue('[name="hi"]'), '14')
   await page.locator('#start button').click()
   for (let i = 0; i < 20; i++) {
     if (i === 0) await shot('test')
     if (i < 10) await page.locator('.option').first().click()
     else {
       await page.fill('[name=answer]', '错')
+      if (i === 10) {
+        await go('back')
+        await go('continueQuiz')
+        assert.equal(await page.inputValue('[name=answer]'), '错')
+      }
       await page.locator('#answer button').click()
     }
     if (i === 3) {
       await page.reload()
       await go('test')
+    }
+    if (i === 5) {
+      await go('back')
+      await go('continueQuiz')
+      await page.waitForSelector('.feedback')
     }
     if (i === 11) await shot('answer')
     await go('advance')
@@ -171,6 +206,9 @@ try {
   await shot('score')
   assert.match(await page.locator('main').innerText(), /14 词/)
   await page.fill('#note', '本机记录测试 <b>原文</b>')
+  await go('back')
+  await go('continueQuiz')
+  assert.equal(await page.inputValue('#note'), '本机记录测试 <b>原文</b>')
   await go('submit')
   await page.waitForSelector('.records')
   assert.equal(await page.locator('.entry').count(), 1)
@@ -182,6 +220,8 @@ try {
   await page.locator('.history summary').click()
   await page.locator('.entry').first().click()
   assert.match(await page.locator('.wrap').innerText(), /本机记录测试 <b>原文/)
+  await go('back')
+  assert.equal(await page.locator('.history[open]').count(), 1)
   await go('home')
   for (const width of [320, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 860 })

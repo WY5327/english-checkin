@@ -493,8 +493,40 @@ header h1 {
   width: 1px;
   background: #9a9ca0;
 }
-.library-heading {
-  margin-bottom: 22px;
+.page-heading,
+.home-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.page-heading {
+  margin-bottom: 24px;
+}
+.page-heading h1,
+.row .page-heading {
+  margin-bottom: 0;
+}
+.back-button {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+@media (max-width: 360px) {
+  .home-title {
+    gap: 6px;
+  }
+  .home-actions {
+    gap: 5px;
+  }
+  .home-actions .circle {
+    height: 44px;
+    width: 44px;
+  }
+  .home-title small {
+    font-size: 12px;
+  }
 }
 #palette {
   width: min(420px, 92vw);

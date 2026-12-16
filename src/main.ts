@@ -240,6 +240,9 @@ function bookList() {
     )
     .join('')
 }
+const backButton = () => ib('back', 'arrow-left', '返回上一级', 'back-button')
+const heading = (title: string) =>
+  `<div class="page-heading">${backButton()}<h1>${title}</h1></div>`
 function home() {
   const [w, p, , groups] = words()[at()]
   const date = new Date(day()).toLocaleDateString('zh-CN', {
@@ -248,7 +251,7 @@ function home() {
     weekday: 'long',
     timeZone: 'UTC',
   })
-  return `<header class="row"><div><small>${date}</small><h1>Today</h1></div>
+  return `<header class="row"><div class="home-title">${trail.length ? backButton() : ''}<div><small>${date}</small><h1>Today</h1></div></div>
     <div class="home-actions">
       <button type="button" class="circle" data-go="palette" aria-label="切换页面主题" aria-haspopup="dialog" aria-controls="palette">${icon('palette')}</button>
       ${ib('me', 'user-round', '我的')}
@@ -322,7 +325,7 @@ function changeCompletion(input: HTMLInputElement) {
   }
 }
 function library() {
-  return `<h1 class="library-heading">单词库</h1>
+  return `${heading('单词库')}
     ${tabs()}
     <div class="row album">${cover(books.indexOf(book))}<div>
       <h2>${titles[book]}</h2>
@@ -374,15 +377,24 @@ function study() {
         `<span class="sense"><b>${esc(part || '其他')}</b><span>${esc(indices.map((i) => meanings[i]).join('，'))}</span></span>`,
     )
     .join('')
-  return `<div class="row">${ib('library', 'arrow-left', '返回词库')}<b>${labels[book]}</b><small>${at() + 1} / ${words().length}</small></div>
+  return `<div class="row">${backButton()}<b>${labels[book]}</b><small>${at() + 1} / ${words().length}</small></div>
  <div class="flip" id="swipe">${btn('flip', `<span class="face front">${wave()}<strong>${esc(word)}</strong>${ipa ? '<span>/' + esc(ipa) + '/</span>' : ''}${parts(groups)}<small>轻触查看释义</small></span><span class="face back"><strong>${esc(word)}</strong><span class="definitions">${definitions}</span></span>`, 'card')}</div>
  <input type="range" aria-label="跳转到单词" id="range" min="1" max="${words().length}" value="${at() + 1}">
  <div class="controls">${ib('prev', 'skip-back', '上一个')}<small>${reader() ? '' : '已记录今日进度'}</small>${ib('next', 'skip-forward', '下一个')}</div>
 `
 }
+let paused = false
+let answerDraft = ''
 function testPage() {
+  if (quiz && paused) {
+    const done = quiz.items.filter((item) => item.answer !== undefined).length
+    return `${heading('背诵检测')}<h3>${labels[quiz.book]} · 第 ${quiz.lo} – ${quiz.hi} 词</h3>
+      <p>已答 ${done} / 20 题</p>
+      ${btn('continueQuiz', done === 20 && !quiz.items[19].pending ? '查看成绩' : '继续检测', 'pill wide')}
+      ${btn('discard', '结束本次检测', 'sub wide')}`
+  }
   if (!quiz)
-    return `<h1>背诵检测</h1>${tabs()}<p class="format">形近词选择 10 题 · 中文释义 10 题</p>
+    return `${heading('背诵检测')}${tabs()}<p class="format">形近词选择 10 题 · 中文释义 10 题</p>
  <form id="start"><h3>检测范围</h3><small>共 ${words().length} 词，至少选择 10 词</small><div class="fields">${['lo', 'hi'].map((n, i) => `<label>${i ? '结束序号' : '起始序号'}<input type="number" required min="1" max="${words().length}" name="${n}" value="${Math.min(words().length - 49, Math.max(1, at() - 48)) + i * 49}"></label>`).join('')}</div>
  <button class="pill wide">开始检测 ${icon('arrow-right')}</button><p>${learner() ? '交卷后自动打卡，陪伴者可查看成绩、错题和心得。' : db ? '当前为试做模式，成绩仅本次可见，不计入打卡。' : '检测结束可选择本机打卡，记录仅保存在当前浏览器。'}</p></form>`
   const q = quiz,
@@ -394,7 +406,7 @@ function testPage() {
     mc = i < 10
   if (idx < 0) return finish(q)
   const done = current.answer !== undefined
-  return `<div class="row"><b>${titles[q.book]}　${mc ? '形近词选择' : '填写中文释义'}</b>${ib('discard', 'x', '结束检测')}</div><p>${pad(i + 1)} / 20</p><div class="ticks">${q.items.map((x, j) => `<i class="${j <= i ? 'ink' : ''}"></i>`).join('')}</div>
+  return `<div class="row">${backButton()}<b>${titles[q.book]}　${mc ? '形近词选择' : '填写中文释义'}</b>${ib('discard', 'x', '结束检测')}</div><p>${pad(i + 1)} / 20</p><div class="ticks">${q.items.map((x, j) => `<i class="${j <= i ? 'ink' : ''}"></i>`).join('')}</div>
  <h2 class="question">${esc(mc ? w[2].slice(0, 2).join('，') : w[0])}</h2>
  ${
    mc
@@ -414,12 +426,12 @@ function testPage() {
            ),
          )
          .join('')
-     : `<form id="answer"><input name="answer" aria-label="中文释义" autocomplete="off" required maxlength="100" placeholder="写出一个中文义项" ${done ? 'disabled' : ''} value="${esc(current.answer)}">${done ? '' : '<button class="pill wide">确认答案</button>'}</form>`
+     : `<form id="answer"><input name="answer" aria-label="中文释义" autocomplete="off" required maxlength="100" placeholder="写出一个中文义项" ${done ? 'disabled' : ''} value="${esc(current.answer ?? answerDraft)}">${done ? '' : '<button class="pill wide">确认答案</button>'}</form>`
  }
  ${done ? `<div class="feedback ${current.correct ? '' : 'shake'}"><b>${icon(current.correct ? 'check' : 'x')} ${current.correct ? '回答正确' : '回答错误'}</b><p>${esc(w[0])}　${esc(w[2].join('，'))}</p>${btn('advance', i === 19 ? '查看成绩' : '下一题', 'pill wide')}</div>` : ''}`
 }
 function finish(q: Attempt) {
-  return `<h1>检测完成</h1>${report(q)}${learner() || !db ? `<textarea id="note" placeholder="今天的心得（选填）" maxlength="500">${esc(q.note)}</textarea>${!db ? '<p>仅保存在这台设备的当前浏览器，其他使用此浏览器的人也可看到。清除网站数据会丢失记录。</p>' : ''}${btn('submit', db ? '交卷并打卡' : '保存本机打卡', 'pill wide')}${!db ? btn('trial', '结束试做，不保存', 'sub wide') : ''}` : btn('submit', '结束试做', 'pill wide')}`
+  return `${heading('检测完成')}${report(q)}${learner() || !db ? `<textarea id="note" placeholder="今天的心得（选填）" maxlength="500">${esc(q.note)}</textarea>${!db ? '<p>仅保存在这台设备的当前浏览器，其他使用此浏览器的人也可看到。清除网站数据会丢失记录。</p>' : ''}${btn('submit', db ? '交卷并打卡' : '保存本机打卡', 'pill wide')}${!db ? btn('trial', '结束试做，不保存', 'sub wide') : ''}` : btn('submit', '结束试做', 'pill wide')}`
 }
 function report(q: Attempt) {
   const n = score(q),
@@ -456,7 +468,7 @@ function records() {
   const attempts = cloud.records.filter((q) => dateOf(q) === selected)
   const history = cloud.records.filter((q) => dateOf(q) !== selected)
   const recent = cloud.records.slice(0, 14).reverse()
-  return `<div class="row"><h1>${reader() ? '学习动态' : cloud.kind ? '我的打卡' : '本机打卡'}</h1>${cloud.kind ? ib('refresh', 'refresh-cw', '刷新记录') : ''}</div>
+  return `<div class="row">${heading(reader() ? '学习动态' : cloud.kind ? '我的打卡' : '本机打卡')}${cloud.kind ? ib('refresh', 'refresh-cw', '刷新记录') : ''}</div>
   <div class="journal">
     <section>${calendar()}<div class="summary"><span><b>${streak()}</b> 连续打卡天数</span><span><b>${dates().size}</b> 累计打卡天数</span></div></section>
     <div>${dailyProgress()}<h3>当天检测</h3>${timeLine(attempts) || '<p>当天没有检测记录。</p>'}</div>
@@ -467,7 +479,7 @@ function records() {
 function info() {
   const q = detail!,
     liked = cloud.likes.includes(q.id)
-  return `<div class="row">${ib('records', 'arrow-left', '返回记录')}<b>${dateOf(q)}　已打卡</b>${cloud.kind ? btn(reader() ? 'like' : '', icon('heart'), 'circle ' + (liked ? 'liked' : ''), '点赞') : '本机'}</div>${report(q)}
+  return `<div class="row">${backButton()}<b>${dateOf(q)}　已打卡</b>${cloud.kind ? btn(reader() ? 'like' : '', icon('heart'), 'circle ' + (liked ? 'liked' : ''), '点赞') : '本机'}</div>${report(q)}
  <h3>学习心得</h3><p class="wrap">${esc(q.note) || '暂未填写'}</p>
  ${
    !cloud.kind
@@ -482,7 +494,7 @@ function info() {
  ${reader() ? '<form id="comment"><textarea required maxlength="500" name="body" placeholder="给她留言"></textarea><button class="pill wide">发送留言</button></form>' : ''}`
 }
 function me() {
-  return `<h1>我的</h1>${cloud.kind ? `<h2>${learner() ? '学习者' : '陪伴者'}</h2>${btn('logout', icon('log-out') + '退出登录', 'pill')}` : db ? `<form id="login"><label>用户名<input required name="user" autocomplete="username"></label><label>密码<input required type="password" name="password" autocomplete="current-password"></label><button class="pill wide">登录</button><p>仅限已开通的学习者和陪伴者。</p></form>` : '<h3>访客模式</h3><p>云端账号尚未开通。学习位置与本机打卡仅保存在当前浏览器，不能跨设备查看。</p>'}
+  return `${heading('我的')}${cloud.kind ? `<h2>${learner() ? '学习者' : '陪伴者'}</h2>${btn('logout', icon('log-out') + '退出登录', 'pill')}` : db ? `<form id="login"><label>用户名<input required name="user" autocomplete="username"></label><label>密码<input required type="password" name="password" autocomplete="current-password"></label><button class="pill wide">登录</button><p>仅限已开通的学习者和陪伴者。</p></form>` : '<h3>访客模式</h3><p>云端账号尚未开通。学习位置与本机打卡仅保存在当前浏览器，不能跨设备查看。</p>'}
  <p class="section">Wordmark　·　<a href="./ECDICT-LICENSE.txt">ECDICT 词库授权</a></p>`
 }
 function render(scroll = true) {
@@ -527,9 +539,67 @@ function render(scroll = true) {
     requestAnimationFrame(tick)
   }
 }
+function currentView() {
+  return {
+    page,
+    book,
+    selected,
+    week,
+    limit,
+    paused,
+    scroll: window.scrollY,
+    search: $<HTMLInputElement>('#search')?.value,
+    expanded: !!$('.history[open]'),
+    turned: !!$('.card.turned'),
+    detailId: page === 'detail' ? detail?.id : undefined,
+    lo: $<HTMLInputElement>('[name="lo"]')?.value,
+    hi: $<HTMLInputElement>('[name="hi"]')?.value,
+  }
+}
+const trail: ReturnType<typeof currentView>[] = []
 function go(p: string) {
+  if (p !== page) {
+    trail.push(currentView())
+    paused = false
+  }
   page = p
   render()
+}
+function back() {
+  if (page === 'test' && quiz && !paused) {
+    paused = true
+    render()
+    return
+  }
+  const view = trail.pop()
+  page = view?.page ?? 'home'
+  if (view) {
+    if (page !== 'home') book = view.book
+    selected = view.selected
+    week = view.week
+    limit = view.limit
+    paused = view.paused && !!quiz
+    if (view.detailId)
+      detail = cloud.records.find((q) => q.id === view.detailId) ?? null
+    if (page === 'detail' && !detail) page = 'records'
+  }
+  render(false)
+  if (page === 'library' && view?.search) {
+    $<HTMLInputElement>('#search').value = view.search
+    results()
+  }
+  if (
+    page === 'test' &&
+    !quiz &&
+    view?.lo !== undefined &&
+    view.hi !== undefined
+  ) {
+    $<HTMLInputElement>('[name="lo"]').value = view.lo
+    $<HTMLInputElement>('[name="hi"]').value = view.hi
+  }
+  if (view?.expanded) $('.history')?.setAttribute('open', '')
+  if (view?.turned) $('.card')?.classList.add('turned')
+  window.scrollTo(0, view?.scroll ?? 0)
 }
 function jump(i: number) {
   if (i < 0 || i >= words().length) {
@@ -544,6 +614,7 @@ function respond(answer: string) {
   const x = quiz!.items.find((item) => item.answer === undefined)
   if (!x || !answer.trim() || quiz!.items.some((x) => x.pending)) return
   const w = data[quiz!.book][x.index]
+  answerDraft = ''
   x.answer = answer.trim()
   x.correct = x.choices.length ? answer === w[0] : matches(w, answer)
   x.pending = true
@@ -557,7 +628,7 @@ async function refresh() {
 }
 async function action(a: string, v: string, form?: FormData) {
   const n = Number(v)
-  if (nav.some((x) => x[0] === a) || a === 'library' || a === 'me') {
+  if (nav.some((x) => x[0] === a) || a === 'me') {
     if (a === 'records' && page !== 'detail') {
       selected = day()
       week = 0
@@ -567,6 +638,13 @@ async function action(a: string, v: string, form?: FormData) {
     return
   }
   switch (a) {
+    case 'back':
+      back()
+      break
+    case 'continueQuiz':
+      paused = false
+      render()
+      break
     case 'palette':
       $<HTMLDialogElement>('#palette').showModal()
       break
@@ -631,6 +709,8 @@ async function action(a: string, v: string, form?: FormData) {
       break
     case 'discard':
       if (confirm('结束本次检测？未交卷的答案将被清除。')) {
+        answerDraft = ''
+        paused = false
         quiz = null
         saveQuiz()
         render()
@@ -745,7 +825,11 @@ async function action(a: string, v: string, form?: FormData) {
       }
       await refresh()
       loadState()
-      go(reader() ? 'records' : 'home')
+      trail.length = 0
+      paused = false
+      answerDraft = ''
+      page = reader() ? 'records' : 'home'
+      render()
       break
     }
     case 'logout':
@@ -832,6 +916,7 @@ app.oninput = (e) => {
     limit = 50
     results()
   }
+  if (target.name === 'answer') answerDraft = target.value
   if (target.id === 'note' && quiz) {
     quiz.note = target.value
     saveQuiz()
