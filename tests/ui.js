@@ -31,8 +31,14 @@ try {
   assert.deepEqual(await page.locator('nav button').allInnerTexts(), [
     '背词',
     '检测',
+    'AI',
     '我的',
   ])
+  await go('assistant')
+  assert.equal(await page.locator('nav .active').innerText(), 'AI')
+  assert.equal(await page.locator('main h1').innerText(), 'AI 助手')
+  await go('back')
+  await page.waitForSelector('.feature')
   assert.equal(await page.locator('aside, .week, .entry').count(), 0)
   assert.equal(await page.locator('[data-go="openBook:gk"]').count(), 1)
   const homeCount = (key) =>

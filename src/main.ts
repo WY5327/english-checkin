@@ -1,9 +1,12 @@
 import './style.css'
 import './cherry.css'
 import './personal.css'
+import './assistant.css'
+import { askAI, assistantPage, clearAI, updateAIDraft } from './assistant'
 import { avatarFrom, dailyStats, mistakes } from './personal'
 import {
   createIcons,
+  MessageCircle,
   Plus,
   Camera,
   Pencil,
@@ -42,6 +45,7 @@ const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!
 const app = $('#app')
 const icons = {
+  MessageCircle,
   Plus,
   Camera,
   Pencil,
@@ -101,6 +105,7 @@ const data: Record<string, Word[]> = {}
 const nav = [
   ['home', 'book-open', '背词'],
   ['test', 'scan-line', '检测'],
+  ['assistant', 'message-circle', 'AI'],
   ['me', 'user-round', '我的'],
 ]
 let page = 'home',
@@ -752,11 +757,14 @@ function render(scroll = true) {
     records,
     detail: info,
     me,
+    assistant: () => assistantPage(heading('AI 助手'), esc),
     errors: errorBook,
   }
   const active =
     page === 'test'
       ? 'test'
+      : page === 'assistant'
+        ? 'assistant'
       : ['me', 'errors', 'records', 'detail'].includes(page)
         ? 'me'
         : 'home'
@@ -895,6 +903,11 @@ async function action(a: string, v: string, form?: FormData) {
     return
   }
   switch (a) {
+    case 'clearAI':
+      clearAI()
+      render(false)
+      $('#ai-prompt').focus()
+      break
     case 'edit':
       $<HTMLDialogElement>('#editor').showModal()
       break
@@ -1231,10 +1244,21 @@ app.onclick = (e) => {
 app.onsubmit = (e) => {
   e.preventDefault()
   const form = e.target as HTMLFormElement
+  if (form.id === 'askAI') {
+    const prompt = String(new FormData(form).get('prompt') || '').trim()
+    void askAI(prompt, () => {
+      if (page !== 'assistant') return
+      render(false)
+      const log = $('.chat-log')
+      log.scrollTop = log.scrollHeight
+    })
+    return
+  }
   run(form.id, '', new FormData(form))
 }
 app.oninput = (e) => {
   const target = e.target as HTMLInputElement
+  if (target.id === 'ai-prompt') updateAIDraft(target.value)
   if (target.id === 'term' || target.id === 'word-book') suggestWord()
   if (target.id === 'reflection') {
     try {

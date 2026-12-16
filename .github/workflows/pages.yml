@@ -28,6 +28,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ vars.WORDMARK_URL }}
           VITE_SUPABASE_KEY: ${{ vars.WORDMARK_PUBLISHABLE_KEY }}
+          VITE_WORDMARK_AI_URL: ${{ vars.WORDMARK_AI_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

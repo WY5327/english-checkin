@@ -1,0 +1,2 @@
+deepseek-harness-sdk==0.3.0rc2
+gunicorn>=23,<27

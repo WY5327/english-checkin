@@ -16,3 +16,20 @@ Node.js 22.22 或更高版本，运行 `npm ci` 和 `npm run dev`。通过 `npm 
 
 未配置云服务时仅提供访客功能。学习者提交的成绩用于日常自测，客户端判分，不适合正式考试。
 
+## AI 聊天
+
+聊天页运行在 GitHub Pages，模型调用由独立的 Python 后端通过 [DeepSeek Harness SDK](https://github.com/deepseek-ai/deepseek-harness/blob/master/docs/user/guide/python-sdk.md) 完成。后端使用 DeepSeek 模型凭证，访客不需要登录。聊天页仅发送当前对话的最近七条消息。
+
+在一台可访问 DeepSeek 模型服务的 Linux 主机上，从仓库根目录执行以下命令。
+
+```sh
+python -m pip install -r server/requirements.txt
+gunicorn --chdir server --bind 127.0.0.1:8791 --threads 4 --timeout 65 wordmark_ai:application
+```
+
+把 `DEEPSEEK_API_KEY` 设置为后端服务密钥。用 `WORDMARK_AI_DATA` 指定后端可写的持久目录，用 `WORDMARK_AI_DAILY_LIMIT` 设置所有访客合计的每日请求上限，默认 50 次，按北京时间重置。多个进程使用同一个目录才能共享额度，部署时运行一个实例。反向代理对外提供 HTTPS 的 `/chat`，并限制请求体为 96 KB。
+
+将公开 HTTPS 地址（含 `/chat`）保存为 GitHub Actions 仓库变量 `WORDMARK_AI_URL`，然后运行 Wordmark Pages。该变量只容纳公开地址。未配置时聊天页会提示服务尚未连接。
+
+本地可执行 `python -B tests/harness_smoke.py`。烟雾测试启动真实 Harness SDK 并调用本地模拟模型，无需使用正式密钥。
+

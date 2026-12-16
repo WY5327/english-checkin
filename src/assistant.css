@@ -1,0 +1,68 @@
+.assistant-panel {
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 18px;
+  background: var(--paper);
+}
+.chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 175px;
+  height: min(40dvh, 385px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.chat-message {
+  align-self: flex-start;
+  max-width: 92%;
+  padding: 10px 14px;
+  border-radius: 4px 17px 17px;
+  background: var(--canvas);
+}
+.chat-message.user {
+  align-self: flex-end;
+  border-radius: 17px 4px 17px 17px;
+  background: var(--hover);
+}
+.chat-message small {
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+.chat-status {
+  color: var(--grey);
+  min-height: 20px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.chat-input {
+  margin-top: 0;
+}
+.chat-input textarea {
+  margin: 4px 0 10px;
+  padding: 11px 13px;
+  min-height: 82px;
+  max-height: 220px;
+  background: var(--canvas);
+  border: 1px solid var(--border);
+}
+#askAI button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+#askAI .sub {
+  min-height: 44px;
+  padding: 0 8px;
+  border-radius: 12px;
+}
+@media (max-width: 680px) {
+  nav button {
+    flex: 1;
+    gap: 4px;
+    padding-inline: 0;
+    white-space: nowrap;
+  }
+  .assistant-panel {
+    padding: 13px;
+  }
+}

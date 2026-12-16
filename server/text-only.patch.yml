@@ -1,0 +1,11 @@
+- id: persistent-bash
+  disabled: true
+- id: persistent-pwsh
+  disabled: true
+- id: tool-fs
+  disabled: true
+- id: mcp-resources
+  disabled: true
+- id: session-log-deepseek
+  config:
+    enabled: false
