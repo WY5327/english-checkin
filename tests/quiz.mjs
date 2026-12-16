@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import fs from 'node:fs'
 import { makeQuiz, score, count, day, matches } from '../src/quiz.ts'
-for (const k of ['gk', 'cet4', 'cet6']) {
+for (const k of ['cet4', 'cet6']) {
   const w = JSON.parse(fs.readFileSync('public/' + k + '.json'))
   test(k + ' 每个词都有词性，分组覆盖全部义项', () => {
     for (const [word, , senses, groups] of w) {

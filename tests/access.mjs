@@ -30,8 +30,8 @@ test('Supabase 权限及重复提交', async () => {
     await pg.exec(insert)
     await assert.rejects(pg.exec(insert))
     await pg.exec(
-      `insert into progress values('gk',1,'2026-12-15'),('gk',4,'2026-12-16'),('cet4',0,'2026-12-16');
-       insert into progress values('gk',5,'2026-12-16') on conflict(book,studied_on) do update set position=excluded.position`,
+      `insert into progress values('cet6',1,'2026-12-15'),('cet6',4,'2026-12-16'),('cet4',0,'2026-12-16');
+       insert into progress values('cet6',5,'2026-12-16') on conflict(book,studied_on) do update set position=excluded.position`,
     )
     await assert.rejects(pg.exec("insert into likes values('" + id(5) + "')"))
     await as(2)
@@ -42,7 +42,7 @@ test('Supabase 权限及重复提交', async () => {
       [1, 0, 5],
     )
     await assert.rejects(
-      pg.exec("insert into progress values('gk',1,'2026-12-17')"),
+      pg.exec("insert into progress values('cet6',1,'2026-12-17')"),
     )
     assert.equal((await pg.query('select * from checkins')).rows.length, 1)
     await pg.exec(

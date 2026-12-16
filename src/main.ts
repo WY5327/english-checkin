@@ -93,12 +93,10 @@ function say(message: string) {
   notice = window.setTimeout(() => (el.className = ''), 3400)
 }
 const labels: Record<string, string> = {
-  gk: '高考英语',
   cet4: '大学英语四级',
   cet6: '大学英语六级',
 }
 const titles: Record<string, string> = {
-  gk: labels.gk,
   cet4: 'CET-4',
   cet6: 'CET-6',
 }
@@ -109,13 +107,13 @@ for (const lesson of lessons) {
   data[lesson.key] = lesson.words
   labels[lesson.key] = titles[lesson.key] = lesson.label
 }
-const books = Object.keys(labels)
+const books = [...lessonByKey.keys(), ...examBooks]
 const units = [...new Set(lessons.map((l) => l.unit))]
 const textbookSize = lessons.reduce((sum, l) => sum + l.words.length, 0)
 const textbookDone = () => lessons.reduce((sum, l) => sum + completedWords(l.key).size, 0)
 const currentLesson = () => lessonByKey.get(book)
 const lastLesson = () => lessonByKey.get(localStorage.getItem(key() + '-lesson') || '') ?? lessons[0]
-const slides = () => [...examBooks, (currentLesson() ?? lastLesson()).key]
+const slides = () => [(currentLesson() ?? lastLesson()).key, ...examBooks]
 const nav = [
   ['home', 'book-open', '背词'],
   ['test', 'scan-line', '检测'],
@@ -123,7 +121,7 @@ const nav = [
   ['me', 'user-round', '我的'],
 ]
 let page = 'home',
-  book = 'gk',
+  book = lessons[0].key,
   pos: Record<string, number> = {},
   selected = day(),
   week = 0
@@ -193,12 +191,15 @@ function loadState() {
         mastered: JSON.parse(localStorage.getItem(key() + '-mastered') || '{}'),
       }
   if (!cloud.kind)
-    cloud.records = JSON.parse(localStorage.getItem(localLog) || '[]')
+    cloud.records = (JSON.parse(localStorage.getItem(localLog) || '[]') as Attempt[])
+      .filter((q) => books.includes(q.book))
   const local = JSON.parse(localStorage.getItem(key()) || '{}')
   pos = local.pos || {}
   if (cloud.kind) mergePositions(learner() ? pendingDays() : [])
-  if (books.includes(local.book)) book = local.book
+  book = books.includes(local.book) ? local.book : lastLesson().key
   quiz = JSON.parse(sessionStorage.getItem(key() + '-draft') || 'null')
+  if (quiz && !books.includes(quiz.book)) quiz = null
+  notebook.manual = notebook.manual.filter((x) => books.includes(x.book))
 }
 function saveQuiz() {
   if (quiz) sessionStorage.setItem(key() + '-draft', JSON.stringify(quiz))
@@ -280,24 +281,21 @@ function timeLine(list: Attempt[], includeDate = false) {
 function wave() {
   return `<svg viewBox="0 0 600 280" preserveAspectRatio="none" class="wave" aria-hidden="true">${Array.from({ length: 48 }, (_, i) => `<path d="M-50 ${185 + i * 2} C 165 ${310 - i * 5} 242 ${220 + i * 5} 365 ${145 + i * 1.9} S 465 ${-65 + i * 6} 690 ${155 + i * 2}" />`).join('')}</svg>`
 }
-function cover(n: number) {
-  if (n >= examBooks.length)
-    return `<svg class="cover textbook-cover" viewBox="0 0 80 80" aria-hidden="true">${Array.from({ length: 15 }, (_, i) => `<path d="M10 ${17 + i * 2.6} Q25 ${11 + i * 2.6} 40 ${25 + i * 2.6} Q55 ${11 + i * 2.6} 70 ${17 + i * 2.6}"/>`).join('')}</svg>`
+function cover(k: string) {
+  const n = examBooks.indexOf(k) + 1
   return `<svg class="cover c${n}" viewBox="0 0 80 80" aria-hidden="true">${Array.from({ length: 23 }, (_, i) => (n === 0 ? `<ellipse cx="40" cy="40" rx="30" ry="13" transform="rotate(${i * 8} 40 40)"/>` : n === 1 ? `<path d="M-8 ${21 + i * 2} Q 17 ${-20 + i * 4} 40 ${34 + i} T 88 ${31 + i * 2}"/>` : `<circle cx="${25 + i * 0.8}" cy="${25 + i * 0.8}" r="${5 + i * 1.4}"/>`)).join('')}</svg>`
 }
 function bookList() {
-  return examBooks
-    .map((k, i) =>
-      btn(
-        'openBook:' + k,
-        `${cover(i)}<span><b>${labels[k]}</b><small>已背 ${completedWords(k).size} / ${data[k].length} 词</small></span><span class="last">${pos[k] === undefined ? '' : '第 ' + (pos[k] + 1) + ' 词'}</span>${icon('chevron-right')}`,
-        'bookrow',
-      ),
+  return slides().map((k) => {
+    const lesson = lessonByKey.has(k)
+    const done = lesson ? textbookDone() : completedWords(k).size
+    const total = lesson ? textbookSize : data[k].length
+    return btn(
+      lesson ? 'textbook' : 'openBook:' + k,
+      `${cover(k)}<span><b>${lesson ? '课本词汇' : labels[k]}</b><small>已背 ${done} / ${total} 词</small></span><span class="last">${lesson ? units.length + ' 个单元' : pos[k] === undefined ? '' : '第 ' + (pos[k] + 1) + ' 词'}</span>${icon('chevron-right')}`,
+      lesson ? 'bookrow textbook-link' : 'bookrow',
     )
-    .join('') + btn('textbook',
-      `${cover(3)}<span><b>课本词汇</b><small>${units.length} 个单元 · 已背 ${textbookDone()} / ${textbookSize} 词</small></span>${icon('chevron-right')}`,
-      'bookrow textbook-link',
-    )
+  }).join('')
 }
 function textbook() {
   return `${heading('课本词汇')}${units.map((unit) => {
@@ -345,7 +343,7 @@ function home() {
 function tabs() {
   const lesson = currentLesson()
   const options = examBooks.map((k) => btn('switch:' + k, labels[k].replace('大学英语', ''), k === book ? 'picked' : ''))
-  if (page === 'test') options.push(btn('switch:' + (lesson ?? lastLesson()).key, '课本', lesson ? 'picked' : ''))
+  if (page === 'test') options.unshift(btn('switch:' + (lesson ?? lastLesson()).key, '课本', lesson ? 'picked' : ''))
   return `<div class="tabs book-tabs">${options.join('')}</div>` + (lesson ?
     `<select id="lesson" aria-label="选择课本小节">${lessons.map((l) => `<option value="${l.key}" ${l.key === book ? 'selected' : ''}>${l.label} · ${l.words.length} 词</option>`).join('')}</select>` : '')
 }
@@ -412,7 +410,7 @@ function library() {
   const lesson = currentLesson()
   return `${heading(lesson ? '课本词汇' : '单词库')}
     ${lesson ? '' : tabs()}
-    <div class="row album">${cover(books.indexOf(book))}<div>
+    <div class="row album">${cover(book)}<div>
       ${lesson ? `<b>Unit ${lesson.unit}</b><h2>iExplore ${lesson.part}</h2>` : `<h2>${titles[book]}</h2>`}
       <small aria-live="polite">已背 <b id="completed">${completedWords().size}</b> / ${words().length} 词</small>
       ${btn('study:' + book, icon('play') + ' 从第 ' + (at() + 1) + ' 词开始', 'pill')}
@@ -554,7 +552,7 @@ function dailyProgress() {
       const i = positions[k]
       return btn(
         'resume:' + k,
-        `${cover(books.indexOf(k))}<span><small>${labels[k]} · 第 ${i + 1} 词</small><b>${esc(data[k][i][0])}</b></span><span class="last">${selected === day() ? '继续背词' : '从这里复习'}</span>${icon('chevron-right')}`,
+        `${cover(k)}<span><small>${labels[k]} · 第 ${i + 1} 词</small><b>${esc(data[k][i][0])}</b></span><span class="last">${selected === day() ? '继续背词' : '从这里复习'}</span>${icon('chevron-right')}`,
         'bookrow daily',
       )
     })
@@ -779,7 +777,7 @@ function errorBook() {
     (reviewBook === 'textbook' && lessonByKey.has(x.book)))
   return `<div class="row error-heading">${heading('错词本')}${ib('editWord', 'plus', '添加单词', 'add-word')}</div>
     <dialog id="word-editor" aria-labelledby="word-title"></dialog>
-    <div class="tabs">${['', ...examBooks, 'textbook'].map((k) => btn('reviewBook:' + k, k === 'textbook' ? '课本' : k ? labels[k].replace('大学英语', '') : '全部', k === reviewBook ? 'picked' : '')).join('')}</div>
+    <div class="tabs">${['', 'textbook', ...examBooks].map((k) => btn('reviewBook:' + k, k === 'textbook' ? '课本' : k ? labels[k].replace('大学英语', '') : '全部', k === reviewBook ? 'picked' : '')).join('')}</div>
     <p>${list.length ? '展开单词查看释义，标记已掌握后移出。' : '点击右上角的 ＋ 添加单词，检测错词也会自动收录。'}</p>
     ${list
       .map((x) => {
@@ -936,6 +934,7 @@ function respond(answer: string) {
 }
 async function refresh() {
   cloud = await readCloud()
+  cloud.records = cloud.records.filter((q) => books.includes(q.book))
   mergePositions(learner() ? pendingDays() : [])
 }
 async function action(a: string, v: string, form?: FormData) {

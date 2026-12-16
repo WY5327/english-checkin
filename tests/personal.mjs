@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { dailyStats, mistakes } from '../src/personal.ts'
 
-function attempt(id, right, created_at = '2026-12-15T16:00:00Z', book = 'gk') {
+function attempt(id, right, created_at = '2026-12-15T16:00:00Z', book = 'cet6') {
   return {
     id,
     book,
@@ -40,9 +40,9 @@ test('later correct answers do not remove mistakes, only manual mastery does', (
   const records = [attempt('c', 20), other, wrong]
   assert.deepEqual(
     mistakes(records, {}).map((x) => x.key),
-    ['cet4.19', 'gk.19'],
+    ['cet4.19', 'cet6.19'],
   )
-  const mastered = { 'gk.19': 'a' }
+  const mastered = { 'cet6.19': 'a' }
   assert.deepEqual(
     mistakes(records, mastered).map((x) => x.key),
     ['cet4.19'],

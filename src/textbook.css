@@ -1,20 +1,3 @@
-.shelf .bookrow.textbook-link {
-  grid-column: 1 / -1;
-  flex-direction: row;
-  text-align: left;
-  gap: 16px;
-}
-.cherry .shelf .bookrow.textbook-link {
-  padding: 14px 18px;
-}
-.shelf .bookrow.textbook-link > svg:last-child {
-  display: block;
-  margin-left: auto;
-  color: var(--grey);
-}
-.cherry .textbook-cover {
-  background: linear-gradient(145deg, #f6978c, #ad3160);
-}
 .unit + .unit {
   margin-top: 22px;
 }
@@ -123,11 +106,11 @@
   .home .feature .pill {
     padding-inline: 14px;
   }
-  .library .album .textbook-cover {
+  .library .album .c0 {
     width: min(30vw, 112px);
     height: min(30vw, 112px);
   }
-  .library .album .textbook-cover + div h2 {
+  .library .album .c0 + div h2 {
     font-size: 23px;
   }
   .test > .row b {

@@ -17,6 +17,8 @@ try {
   }
   await page.goto(process.argv[2] || 'http://localhost:5194/english-checkin/')
   await page.locator('.textbook-link').waitFor()
+  assert.deepEqual(await page.locator('.shelf b').allTextContents(), ['课本词汇', '大学英语四级', '大学英语六级'])
+  assert.equal(await page.locator('.textbook-link .c0 ellipse').count(), 23)
   await shot('home')
   await go('textbook')
   await shot('units')
@@ -47,6 +49,7 @@ try {
   assert.match(await page.innerText('.textbook-link'), /1 \/ 443/)
   await shot('small')
   await go('test')
+  assert.deepEqual(await page.locator('.book-tabs button').allTextContents(), ['课本', '四级', '六级'])
   await shot('test')
   for (const l of lessons) {
     await page.selectOption('#lesson', l.key)
@@ -69,6 +72,7 @@ try {
   assert.equal(await page.locator('.daily').count(), 2)
   await go('me')
   await go('errors')
+  assert.deepEqual(await page.locator('.errors .tabs button').allTextContents(), ['全部', '课本', '四级', '六级'])
   await go('reviewBook:textbook')
   assert(await page.locator('.mistake').count() >= 10)
   await shot('errors')

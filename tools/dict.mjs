@@ -1,7 +1,7 @@
 // source CSV git blob 0e527e22e0e0d22f012b0ed251a8dddd5891773b
 import fs from 'node:fs'
 import { parse } from 'csv-parse'
-const books = { gk: [], cet4: [], cet6: [] }
+const books = { cet4: [], cet6: [] }
 // Entries with no grammatical prefix in this ECDICT snapshot.
 const extraTags = {
   AM: 'v.',
@@ -64,7 +64,7 @@ for (const [k, words] of Object.entries(books)) {
   const clean = [...new Map(words.map((w) => [w[0].toLowerCase(), w])).values()]
   // Begin each book on an example with a clear translation. Freeze this order in Git.
   const first = clean.findIndex(
-    (w) => w[0] === { gk: 'breathe', cet4: 'maintain', cet6: 'embrace' }[k],
+    (w) => w[0] === { cet4: 'maintain', cet6: 'embrace' }[k],
   )
   if (first > 0) clean.unshift(...clean.splice(first, 1))
   console.log(k, clean.length, clean[0])

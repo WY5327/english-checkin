@@ -40,10 +40,15 @@ try {
   await go('back')
   await page.waitForSelector('.feature')
   assert.equal(await page.locator('aside, .week, .entry').count(), 0)
-  assert.equal(await page.locator('[data-go="openBook:gk"]').count(), 1)
+  assert.deepEqual(await page.locator('.shelf .bookrow b').allTextContents(), [
+    '课本词汇', '大学英语四级', '大学英语六级',
+  ])
+  assert.equal(await page.locator('.shelf .bookrow').first().locator('.c0 ellipse').count(), 23)
+  assert.equal(await page.locator('.dots button').count(), 3)
+  assert.equal(await page.innerText('.feature h2'), 'navigate')
   const homeCount = (key) =>
     page.locator('[data-go="openBook:' + key + '"] small').innerText()
-  assert.equal(await homeCount('gk'), '已背 0 / 3671 词')
+  assert.equal(await page.innerText('.textbook-link small'), '已背 0 / 443 词')
   const wallpaper = () =>
     page.evaluate(
       () => getComputedStyle(document.body, '::before').backgroundImage,
@@ -92,7 +97,7 @@ try {
   assert.equal(await page.locator('.identity b').innerText(), '小满')
   await go('back')
   assert.equal(await page.locator('[data-go="back"]').count(), 0)
-  await go('study:gk')
+  await go('study:ix11')
   assert.equal(await page.locator('[data-go="back"]').count(), 1)
   assert.equal(await page.locator('[data-go="flip"]').count(), 1)
   await go('back')
@@ -103,9 +108,8 @@ try {
   await page.waitForSelector('#start')
   await go('back')
   for (const [key, title] of [
-    ['cet4', 'CET-4'],
     ['cet6', 'CET-6'],
-    ['gk', '高考英语'],
+    ['cet4', 'CET-4'],
   ]) {
     await go('openBook:' + key)
     assert.equal(await page.locator('[data-go="palette"]').count(), 0)
@@ -114,7 +118,7 @@ try {
     await page.locator('#list .line').first().waitFor()
     assert.equal(await page.locator('#list .line .parts').count(), 50)
     await shot('library-' + key)
-    if (key !== 'gk') await go('back')
+    if (key !== 'cet4') await go('back')
   }
   const box = (i) => page.locator('.completion input[value="' + i + '"]')
   assert.equal(
@@ -127,20 +131,20 @@ try {
   await box(2).check()
   assert.equal(await page.locator('#completed').textContent(), '2')
   assert.equal(await page.inputValue('#search'), 'ability')
-  await go('switch:cet4')
+  await go('switch:cet6')
   assert.equal(await page.locator('#completed').textContent(), '0')
   await box(0).check()
-  await go('switch:cet6')
-  assert.equal(await box(0).isChecked(), false)
+  await go('switch:cet4')
+  assert.equal(await box(0).isChecked(), true)
   await go('home')
-  assert.equal(await homeCount('gk'), '已背 2 / 3671 词')
-  assert.match(await homeCount('cet4'), /^已背 1 /)
-  assert.match(await homeCount('cet6'), /^已背 0 /)
+  assert.equal(await homeCount('cet4'), '已背 2 / 3846 词')
+  assert.match(await homeCount('cet6'), /^已背 1 /)
+  assert.match(await page.innerText('.textbook-link small'), /^已背 0 /)
   await go('palette')
   await go('theme:1')
   assert.equal(await wallpaper(), 'none')
   await page.reload()
-  await go('openBook:gk')
+  await go('openBook:cet4')
   await page.waitForFunction(
     () => getComputedStyle(document.body).backgroundColor === 'rgb(227, 245, 238)',
   )
@@ -155,7 +159,7 @@ try {
   await go('home')
   await go('palette')
   await go('theme:3')
-  await go('openBook:gk')
+  await go('openBook:cet4')
   await page.setViewportSize({ width: 1376, height: 900 })
   await shot('lilac')
   await page.setViewportSize({ width: 390, height: 844 })
@@ -171,9 +175,9 @@ try {
   await go('palette')
   await go('theme:4')
   assert.match(await wallpaper(), /cherry.*\.jpg/)
-  await go('openBook:gk')
-  await go('study:gk')
-  assert.match(await page.locator('.front .parts').innerText(), /vi\. · vt\./)
+  await go('openBook:cet4')
+  await go('study:cet4')
+  assert.match(await page.locator('.front .parts').innerText(), /^vt\.$/)
   await shot('word')
   await go('flip')
   await shot('flip')
@@ -199,30 +203,31 @@ try {
   await go('word:1')
   await go('me')
   await go('records')
-  assert.equal(await page.locator('.daily').count(), 1)
+  assert.equal(await page.locator('.daily').count(), 2)
+  assert.match(await page.locator('[data-go="resume:ix11"]').innerText(), /navigate/)
   assert.match(
-    await page.locator('.daily').innerText(),
+    await page.locator('[data-go="resume:cet4"]').innerText(),
     /第 2 词[\s\S]*abandon/,
   )
   await go('home')
-  await go('openBook:cet4')
-  await go('study:cet4')
+  await go('openBook:cet6')
+  await go('study:cet6')
   await page.clock.setFixedTime(new Date('2026-12-15T16:01:00Z'))
   await go('next')
   await page.reload()
   await go('me')
   await go('records')
   assert.equal(await page.locator('.daily').count(), 1)
-  assert.match(await page.locator('.daily').innerText(), /四级 · 第 2 词/)
+  assert.match(await page.locator('.daily').innerText(), /六级 · 第 2 词/)
   await go('date:2026-12-15')
-  assert.equal(await page.locator('.daily').count(), 2)
+  assert.equal(await page.locator('.daily').count(), 3)
   assert.match(
-    await page.locator('[data-go="resume:cet4"]').innerText(),
+    await page.locator('[data-go="resume:cet6"]').innerText(),
     /第 1 词/,
   )
   assert.equal(await page.locator('.summary b').last().innerText(), '0')
   await shot('daily')
-  await go('resume:gk')
+  await go('resume:cet4')
   assert.equal(await page.locator('.front strong').innerText(), 'abandon')
   await go('next')
   await go('back')
@@ -233,12 +238,12 @@ try {
   await go('me')
   await go('records')
   assert.match(
-    await page.locator('[data-go="resume:gk"]').innerText(),
+    await page.locator('[data-go="resume:cet4"]').innerText(),
     /第 3 词/,
   )
   await go('date:2026-12-15')
   assert.match(
-    await page.locator('[data-go="resume:gk"]').innerText(),
+    await page.locator('[data-go="resume:cet4"]').innerText(),
     /第 2 词/,
   )
   await go('test')
@@ -253,7 +258,7 @@ try {
   assert.equal(await page.inputValue('[name="hi"]'), '14')
   await page.locator('#start button').click()
   const dictionary = new Map(
-    JSON.parse(readFileSync('public/gk.json', 'utf8')).map(
+    JSON.parse(readFileSync('public/cet4.json', 'utf8')).map(
       ([word, , meanings]) => [word, meanings.join('，')],
     ),
   )
@@ -337,7 +342,7 @@ try {
   await go('me')
   await go('errors')
   assert.equal(await page.locator('.mistake').count(), missed - 1)
-  await go('reviewBook:gk')
+  await go('reviewBook:cet4')
   await go('editWord')
   await page.fill('#term', 'ability')
   assert.match(await page.inputValue('#meaning'), /能力/)
@@ -366,7 +371,7 @@ try {
   await manual.locator('.pill').click()
   assert.equal(await manual.count(), 0)
   await go('home')
-  assert.equal(await homeCount('gk'), '已背 1 / 3671 词')
+  assert.equal(await homeCount('cet4'), '已背 1 / 3846 词')
   for (const width of [320, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 860 })
     await shot('screen' + width)
