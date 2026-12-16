@@ -35,6 +35,9 @@ try {
   ])
   assert.equal(await page.locator('aside, .week, .entry').count(), 0)
   assert.equal(await page.locator('[data-go="openBook:gk"]').count(), 1)
+  const homeCount = (key) =>
+    page.locator('[data-go="openBook:' + key + '"] small').innerText()
+  assert.equal(await homeCount('gk'), '已背 0 / 3671 词')
   await shot('pc')
   await page.setViewportSize({ width: 390, height: 844 })
   await shot('phone')
@@ -66,7 +69,7 @@ try {
   for (const [key, title] of [
     ['cet4', 'CET-4'],
     ['cet6', 'CET-6'],
-    ['gk', 'Gaokao'],
+    ['gk', '高考英语'],
   ]) {
     await go('openBook:' + key)
     assert.equal(await page.locator('[data-go="palette"]').count(), 0)
@@ -94,6 +97,9 @@ try {
   await go('switch:cet6')
   assert.equal(await box(0).isChecked(), false)
   await go('home')
+  assert.equal(await homeCount('gk'), '已背 2 / 3671 词')
+  assert.match(await homeCount('cet4'), /^已背 1 /)
+  assert.match(await homeCount('cet6'), /^已背 0 /)
   await go('palette')
   await go('theme:1')
   await page.reload()
@@ -149,8 +155,10 @@ try {
   await page.locator('.line').nth(29).scrollIntoViewIfNeeded()
   const scroll = await page.evaluate(() => scrollY)
   await page.locator('.line').nth(29).click()
+  assert.equal(await page.locator('.study .row small').innerText(), '第 30 词')
   await go('back')
   assert.equal(await page.evaluate(() => scrollY), scroll)
+  assert.equal(await page.locator('#completed').textContent(), '1')
   await go('word:1')
   await go('records')
   assert.equal(await page.locator('.daily').count(), 1)
@@ -260,6 +268,7 @@ try {
   await go('back')
   assert.equal(await page.locator('.history[open]').count(), 1)
   await go('home')
+  assert.equal(await homeCount('gk'), '已背 1 / 3671 词')
   for (const width of [320, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 860 })
     await shot('screen' + width)

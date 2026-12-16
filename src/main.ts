@@ -81,7 +81,7 @@ const labels: Record<string, string> = {
   cet6: '大学英语六级',
 }
 const titles: Record<string, string> = {
-  gk: 'Gaokao',
+  gk: labels.gk,
   cet4: 'CET-4',
   cet6: 'CET-6',
 }
@@ -234,7 +234,7 @@ function bookList() {
     .map((k, i) =>
       btn(
         'openBook:' + k,
-        `${cover(i)}<span><b>${labels[k]}</b><small>${titles[k]}　${data[k].length.toLocaleString()} 词</small></span><span class="last">${pos[k] === undefined ? '' : '第 ' + (pos[k] + 1) + ' 词'}</span>${icon('chevron-right')}`,
+        `${cover(i)}<span><b>${labels[k]}</b><small>已背 ${completedWords(k).size} / ${data[k].length} 词</small></span><span class="last">${pos[k] === undefined ? '' : '第 ' + (pos[k] + 1) + ' 词'}</span>${icon('chevron-right')}`,
         'bookrow',
       ),
     )
@@ -260,7 +260,7 @@ function home() {
   ${palette()}
   <div class="desk">
     <div class="stack"><div class="feature" id="swipe">${wave()}
-    <div class="row"><b>${icon('book-open')} ${labels[book]}</b><span>${at() + 1} / ${words().length}</span></div>
+    <div class="row"><b>${icon('book-open')} ${labels[book]}</b><span>第 ${at() + 1} 词</span></div>
     <h2>${esc(w)}</h2><div class="ipa">${p ? '/' + esc(p) + '/' : ''} ${parts(groups)}</div>
     <div class="row">${btn('study:' + book, (pos[book] === undefined ? '开始背词' : '继续背词') + icon('arrow-right'), 'pill white')}<div class="dots">${books.map((k) => btn('switch:' + k, '', k === book ? 'active' : '', labels[k])).join('')}</div></div>
     </div></div>
@@ -310,9 +310,9 @@ function palette() {
       .join('')}</div>
   </dialog>`
 }
-const completionKey = () => key() + '-done-' + book
-function completedWords(): Set<number> {
-  return new Set(JSON.parse(localStorage.getItem(completionKey()) || '[]'))
+const completionKey = (k: string) => key() + '-done-' + k
+function completedWords(k = book): Set<number> {
+  return new Set(JSON.parse(localStorage.getItem(completionKey(k)) || '[]'))
 }
 function changeCompletion(input: HTMLInputElement) {
   const completed = completedWords()
@@ -320,7 +320,7 @@ function changeCompletion(input: HTMLInputElement) {
   if (input.checked) completed.add(index)
   else completed.delete(index)
   try {
-    localStorage.setItem(completionKey(), JSON.stringify([...completed]))
+    localStorage.setItem(completionKey(book), JSON.stringify([...completed]))
     $('#completed').textContent = String(completed.size)
   } catch {
     input.checked = !input.checked
@@ -332,7 +332,7 @@ function library() {
     ${tabs()}
     <div class="row album">${cover(books.indexOf(book))}<div>
       <h2>${titles[book]}</h2>
-      <small aria-live="polite">已完成 <b id="completed">${completedWords().size}</b> / ${words().length} 词</small>
+      <small aria-live="polite">已背 <b id="completed">${completedWords().size}</b> / ${words().length} 词</small>
       ${btn('study:' + book, icon('play') + ' 从第 ' + (at() + 1) + ' 词开始', 'pill')}
     </div></div>
     <label class="search">${icon('search')}<input id="search" placeholder="搜索单词、中文或序号" autocomplete="off"></label><div id="list"></div>`
@@ -380,7 +380,7 @@ function study() {
         `<span class="sense"><b>${esc(part || '其他')}</b><span>${esc(indices.map((i) => meanings[i]).join('，'))}</span></span>`,
     )
     .join('')
-  return `<div class="row">${backButton()}<b>${labels[book]}</b><small>${at() + 1} / ${words().length}</small></div>
+  return `<div class="row">${backButton()}<b>${labels[book]}</b><small>第 ${at() + 1} 词</small></div>
  <div class="flip" id="swipe">${btn('flip', `<span class="face front">${wave()}<strong>${esc(word)}</strong>${ipa ? '<span>/' + esc(ipa) + '/</span>' : ''}${parts(groups)}<small>轻触查看释义</small></span><span class="face back"><strong>${esc(word)}</strong><span class="definitions">${definitions}</span></span>`, 'card')}</div>
  <input type="range" aria-label="跳转到单词" id="range" min="1" max="${words().length}" value="${at() + 1}">
  <div class="controls">${ib('prev', 'skip-back', '上一个')}<small>${reader() ? '' : '已记录今日进度'}</small>${ib('next', 'skip-forward', '下一个')}</div>
