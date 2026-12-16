@@ -224,7 +224,11 @@ header h1 {
   width: 40px;
   border-radius: 50%;
 }
-.avatar {
+.home-actions {
+  display: flex;
+  gap: 10px;
+}
+.home-actions .circle {
   width: 48px;
   height: 48px;
   background: var(--paper);
@@ -491,30 +495,6 @@ header h1 {
 }
 .library-heading {
   margin-bottom: 22px;
-}
-.palette-button {
-  min-height: 44px;
-  padding: 0 10px;
-  font-size: 14px;
-  border-radius: 24px;
-}
-.palette-button span {
-  display: flex;
-  padding-left: 5px;
-}
-.palette-button i {
-  width: 18px;
-  height: 18px;
-  border: 1.5px solid var(--canvas);
-  margin-left: -5px;
-  background: #ffb699;
-  border-radius: 50%;
-}
-.palette-button i:nth-child(2) {
-  background: #92d8be;
-}
-.palette-button i:last-child {
-  background: #b6abf3;
 }
 #palette {
   width: min(420px, 92vw);

@@ -3,6 +3,7 @@ import {
   createIcons,
   ScanLine,
   CalendarDays,
+  Palette,
   UserRound,
   ArrowRight,
   ChevronLeft,
@@ -36,6 +37,7 @@ const app = $('#app')
 const icons = {
   ScanLine,
   CalendarDays,
+  Palette,
   UserRound,
   ArrowRight,
   ChevronLeft,
@@ -246,7 +248,13 @@ function home() {
     weekday: 'long',
     timeZone: 'UTC',
   })
-  return `<header class="row"><div><small>${date}</small><h1>Today</h1></div>${ib('me', 'user-round', '我的', 'avatar')}</header>
+  return `<header class="row"><div><small>${date}</small><h1>Today</h1></div>
+    <div class="home-actions">
+      <button type="button" class="circle" data-go="palette" aria-label="切换页面主题" aria-haspopup="dialog" aria-controls="palette">${icon('palette')}</button>
+      ${ib('me', 'user-round', '我的')}
+    </div>
+  </header>
+  ${palette()}
   <div class="desk">
     <div class="stack"><div class="feature" id="swipe">${wave()}
     <div class="row"><b>${icon('book-open')} ${labels[book]}</b><span>${at() + 1} / ${words().length}</span></div>
@@ -285,7 +293,7 @@ function applyTheme(index: number) {
 }
 function palette() {
   return `<dialog id="palette" aria-labelledby="palette-title">
-    <div class="row"><h3 id="palette-title">页面配色</h3>${ib('closePalette', 'x', '关闭配色')}</div>
+    <div class="row"><h3 id="palette-title">页面主题</h3>${ib('closePalette', 'x', '关闭')}</div>
     <div class="swatches">${themes
       .map(
         ([name, bg, ink], i) =>
@@ -314,9 +322,8 @@ function changeCompletion(input: HTMLInputElement) {
   }
 }
 function library() {
-  return `<div class="row library-heading"><h1>单词库</h1>
-    <button type="button" class="palette-button" data-go="palette" aria-haspopup="dialog"><span aria-hidden="true"><i></i><i></i><i></i></span>配色</button></div>
-    ${palette()}${tabs()}
+  return `<h1 class="library-heading">单词库</h1>
+    ${tabs()}
     <div class="row album">${cover(books.indexOf(book))}<div>
       <h2>${titles[book]}</h2>
       <small aria-live="polite">已完成 <b id="completed">${completedWords().size}</b> / ${words().length} 词</small>
@@ -572,7 +579,7 @@ async function action(a: string, v: string, form?: FormData) {
       try {
         localStorage.setItem(themeKey, v)
       } catch {
-        say('配色仅在本次打开时生效')
+        say('主题仅在本次打开时生效')
       }
       break
     case 'openBook':
