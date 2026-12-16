@@ -2,6 +2,8 @@ import './style.css'
 import './cherry.css'
 import './personal.css'
 import './assistant.css'
+import './textbook.css'
+import { lessons } from './textbook'
 import { askAI, assistantPage, clearAI, updateAIDraft } from './assistant'
 import { avatarFrom, dailyStats, mistakes } from './personal'
 import {
@@ -100,8 +102,20 @@ const titles: Record<string, string> = {
   cet4: 'CET-4',
   cet6: 'CET-6',
 }
-const books = Object.keys(labels)
+const examBooks = Object.keys(labels)
 const data: Record<string, Word[]> = {}
+const lessonByKey = new Map(lessons.map((l) => [l.key, l]))
+for (const lesson of lessons) {
+  data[lesson.key] = lesson.words
+  labels[lesson.key] = titles[lesson.key] = lesson.label
+}
+const books = Object.keys(labels)
+const units = [...new Set(lessons.map((l) => l.unit))]
+const textbookSize = lessons.reduce((sum, l) => sum + l.words.length, 0)
+const textbookDone = () => lessons.reduce((sum, l) => sum + completedWords(l.key).size, 0)
+const currentLesson = () => lessonByKey.get(book)
+const lastLesson = () => lessonByKey.get(localStorage.getItem(key() + '-lesson') || '') ?? lessons[0]
+const slides = () => [...examBooks, (currentLesson() ?? lastLesson()).key]
 const nav = [
   ['home', 'book-open', '背词'],
   ['test', 'scan-line', '检测'],
@@ -267,10 +281,12 @@ function wave() {
   return `<svg viewBox="0 0 600 280" preserveAspectRatio="none" class="wave" aria-hidden="true">${Array.from({ length: 48 }, (_, i) => `<path d="M-50 ${185 + i * 2} C 165 ${310 - i * 5} 242 ${220 + i * 5} 365 ${145 + i * 1.9} S 465 ${-65 + i * 6} 690 ${155 + i * 2}" />`).join('')}</svg>`
 }
 function cover(n: number) {
+  if (n >= examBooks.length)
+    return `<svg class="cover textbook-cover" viewBox="0 0 80 80" aria-hidden="true">${Array.from({ length: 15 }, (_, i) => `<path d="M10 ${17 + i * 2.6} Q25 ${11 + i * 2.6} 40 ${25 + i * 2.6} Q55 ${11 + i * 2.6} 70 ${17 + i * 2.6}"/>`).join('')}</svg>`
   return `<svg class="cover c${n}" viewBox="0 0 80 80" aria-hidden="true">${Array.from({ length: 23 }, (_, i) => (n === 0 ? `<ellipse cx="40" cy="40" rx="30" ry="13" transform="rotate(${i * 8} 40 40)"/>` : n === 1 ? `<path d="M-8 ${21 + i * 2} Q 17 ${-20 + i * 4} 40 ${34 + i} T 88 ${31 + i * 2}"/>` : `<circle cx="${25 + i * 0.8}" cy="${25 + i * 0.8}" r="${5 + i * 1.4}"/>`)).join('')}</svg>`
 }
 function bookList() {
-  return books
+  return examBooks
     .map((k, i) =>
       btn(
         'openBook:' + k,
@@ -278,7 +294,26 @@ function bookList() {
         'bookrow',
       ),
     )
-    .join('')
+    .join('') + btn('textbook',
+      `${cover(3)}<span><b>课本词汇</b><small>${units.length} 个单元 · 已背 ${textbookDone()} / ${textbookSize} 词</small></span>${icon('chevron-right')}`,
+      'bookrow textbook-link',
+    )
+}
+function textbook() {
+  return `${heading('课本词汇')}${units.map((unit) => {
+    const pair = lessons.filter((l) => l.unit === unit)
+    const total = pair.reduce((sum, l) => sum + l.words.length, 0)
+    const done = pair.reduce((sum, l) => sum + completedWords(l.key).size, 0)
+    return `<section class="unit">
+      <div class="row"><h3>Unit ${unit}</h3><small>已背 ${done} / ${total} 词</small></div>
+      <div class="lessons">${pair.map(({ key: k, part, words }) => {
+        const count = completedWords(k).size
+        return btn('openBook:' + k, `<span class="row"><b>iExplore ${part}</b>${icon('chevron-right')}</span>
+          <span class="preview">${esc(words[pos[k] ?? 0][0])}</span>
+          <small>${pos[k] === undefined ? '共 ' + words.length + ' 词' : '上次到第 ' + (pos[k] + 1) + ' 词'}</small>
+          <progress value="${count}" max="${words.length}" aria-label="已背 ${count} 词"></progress>`, 'lesson-link')
+      }).join('')}</div></section>`
+  }).join('')}`
 }
 const backButton = () => ib('back', 'arrow-left', '返回上一级', 'back-button')
 const heading = (title: string) =>
@@ -301,14 +336,19 @@ function home() {
   <div class="desk">
     <div class="stack"><div class="feature" id="swipe">${wave()}
     <div class="row"><b>${icon('book-open')} ${labels[book]}</b><span>第 ${at() + 1} 词</span></div>
-    <h2>${esc(w)}</h2><div class="ipa">${p ? '/' + esc(p) + '/' : ''} ${parts(groups)}</div>
-    <div class="row">${btn('study:' + book, (pos[book] === undefined ? '开始背词' : '继续背词') + icon('arrow-right'), 'pill white')}<div class="dots">${books.map((k) => btn('switch:' + k, '', k === book ? 'active' : '', labels[k])).join('')}</div></div>
+    <h2 class="${w.length > 16 ? 'long-term' : ''}">${esc(w)}</h2><div class="ipa">${p ? '/' + esc(p) + '/' : ''} ${parts(groups)}</div>
+    <div class="row">${btn('study:' + book, (pos[book] === undefined ? '开始背词' : '继续背词') + icon('arrow-right'), 'pill white')}<div class="dots">${slides().map((k) => btn('switch:' + k, '', k === book ? 'active' : '', labels[k])).join('')}</div></div>
     </div></div>
     <section class="shelf"><h3>我的词库</h3>${bookList()}</section>
   </div>`
 }
-const tabs = () =>
-  `<div class="tabs">${books.map((k) => btn('switch:' + k, labels[k].replace('大学英语', ''), k === book ? 'picked' : '')).join('')}</div>`
+function tabs() {
+  const lesson = currentLesson()
+  const options = examBooks.map((k) => btn('switch:' + k, labels[k].replace('大学英语', ''), k === book ? 'picked' : ''))
+  if (page === 'test') options.push(btn('switch:' + (lesson ?? lastLesson()).key, '课本', lesson ? 'picked' : ''))
+  return `<div class="tabs book-tabs">${options.join('')}</div>` + (lesson ?
+    `<select id="lesson" aria-label="选择课本小节">${lessons.map((l) => `<option value="${l.key}" ${l.key === book ? 'selected' : ''}>${l.label} · ${l.words.length} 词</option>`).join('')}</select>` : '')
+}
 const themes = [
   ['经典白', '#ffffff', '#1e1f21'],
   ['薄荷绿', '#e3f5ee', '#165e50'],
@@ -369,10 +409,11 @@ function changeCompletion(input: HTMLInputElement) {
   }
 }
 function library() {
-  return `${heading('单词库')}
-    ${tabs()}
+  const lesson = currentLesson()
+  return `${heading(lesson ? '课本词汇' : '单词库')}
+    ${lesson ? '' : tabs()}
     <div class="row album">${cover(books.indexOf(book))}<div>
-      <h2>${titles[book]}</h2>
+      ${lesson ? `<b>Unit ${lesson.unit}</b><h2>iExplore ${lesson.part}</h2>` : `<h2>${titles[book]}</h2>`}
       <small aria-live="polite">已背 <b id="completed">${completedWords().size}</b> / ${words().length} 词</small>
       ${btn('study:' + book, icon('play') + ' 从第 ' + (at() + 1) + ' 词开始', 'pill')}
     </div></div>
@@ -380,6 +421,7 @@ function library() {
 }
 let limit = 50
 function results() {
+  const lesson = currentLesson()
   const text = ($<HTMLInputElement>('#search').value || '').toLowerCase().trim()
   const completed = completedWords()
   const hits = words()
@@ -393,17 +435,22 @@ function results() {
     )
   $('#list').innerHTML =
     hits
-      .slice(0, limit)
+      .slice(0, lesson ? hits.length : limit)
       .map(
-        ({ w, i }) =>
-          `<div class="word-row">${btn(
+        ({ w, i }, row) => {
+          const category = lesson?.categories[i]
+          const header = category && (!row || category !== lesson.categories[hits[row - 1].i])
+            ? `<h3 class="category">${category}<small>${hits.filter((x) => lesson.categories[x.i] === category).length} 词</small></h3>`
+            : ''
+          return `${header}<div class="word-row">${btn(
             'word:' + i,
             `<small>${i + 1}</small><span class="term"><b>${esc(w[0])}</b>${parts(w[3])}</span><span class="gloss">${esc(w[2].slice(0, 2).join('，'))}</span>`,
             'line',
-          )}<label class="completion"><input type="checkbox" value="${i}" aria-label="${esc(w[0])} 已完成" ${completed.has(i) ? 'checked' : ''}></label></div>`,
+          )}<label class="completion"><input type="checkbox" value="${i}" aria-label="${esc(w[0])} 已完成" ${completed.has(i) ? 'checked' : ''}></label></div>`
+        },
       )
       .join('') +
-      (hits.length > limit ? btn('more', '显示更多', 'pill') : '') ||
+      (!lesson && hits.length > limit ? btn('more', '显示更多', 'pill') : '') ||
     '<p>没有匹配的单词</p>'
 }
 function parts(groups: Word[3]) {
@@ -421,8 +468,9 @@ function study() {
         `<span class="sense"><b>${esc(part || '其他')}</b><span>${esc(indices.map((i) => meanings[i]).join('，'))}</span></span>`,
     )
     .join('')
-  return `<div class="row">${backButton()}<b>${labels[book]}</b><small>第 ${at() + 1} 词</small></div>
- <div class="flip" id="swipe">${btn('flip', `<span class="face front">${wave()}<strong>${esc(word)}</strong>${ipa ? '<span>/' + esc(ipa) + '/</span>' : ''}${parts(groups)}<small>轻触查看释义</small></span><span class="face back"><strong>${esc(word)}</strong><span class="definitions">${definitions}</span></span>`, 'card')}</div>
+  const lesson = currentLesson()
+  return `<div class="row">${backButton()}<b>${labels[book]}${lesson ? `<small>${lesson.categories[at()]}</small>` : ''}</b><small>第 ${at() + 1} 词</small></div>
+ <div class="flip ${word.length > 16 ? 'long-term' : ''}" id="swipe">${btn('flip', `<span class="face front">${wave()}<strong>${esc(word)}</strong>${ipa ? '<span>/' + esc(ipa) + '/</span>' : ''}${parts(groups)}<small>轻触查看释义</small></span><span class="face back"><strong>${esc(word)}</strong><span class="definitions">${definitions}</span></span>`, 'card')}</div>
  <input type="range" aria-label="跳转到单词" id="range" min="1" max="${words().length}" value="${at() + 1}">
  <div class="controls">${ib('prev', 'skip-back', '上一个')}<small>${reader() ? '' : '已记录今日进度'}</small>${ib('next', 'skip-forward', '下一个')}</div>
 `
@@ -437,10 +485,14 @@ function testPage() {
       ${btn('continueQuiz', done === 20 && !quiz.items[19].pending ? '查看成绩' : '继续检测', 'pill wide')}
       ${btn('discard', '结束本次检测', 'sub wide')}`
   }
-  if (!quiz)
+  if (!quiz) {
+    const range = currentLesson() ? [1, words().length] : [0, 49].map((offset) =>
+      Math.min(words().length - 49, Math.max(1, at() - 48)) + offset,
+    )
     return `${heading('背诵检测')}${tabs()}<p class="format">形近词选择 10 题 · 中文释义 10 题</p>
- <form id="start"><h3>检测范围</h3><small>共 ${words().length} 词，至少选择 10 词</small><div class="fields">${['lo', 'hi'].map((n, i) => `<label>${i ? '结束序号' : '起始序号'}<input type="number" required min="1" max="${words().length}" name="${n}" value="${Math.min(words().length - 49, Math.max(1, at() - 48)) + i * 49}"></label>`).join('')}</div>
+ <form id="start"><h3>检测范围</h3><small>共 ${words().length} 词，至少选择 10 词</small><div class="fields">${['lo', 'hi'].map((n, i) => `<label>${i ? '结束序号' : '起始序号'}<input type="number" required min="1" max="${words().length}" name="${n}" value="${range[i]}"></label>`).join('')}</div>
  <button class="pill wide">开始检测 ${icon('arrow-right')}</button><p>${learner() ? '交卷后自动打卡，陪伴者可查看成绩、错题和心得。' : db ? '当前为试做模式，成绩仅本次可见，不计入打卡。' : '检测结束可选择本机打卡，记录仅保存在当前浏览器。'}</p></form>`
+  }
   const q = quiz,
     idx = q.items.findIndex((a) => a.pending || a.answer === undefined),
     i = idx < 0 ? 19 : idx
@@ -650,7 +702,7 @@ const normalizeTerm = (word: string) => word.trim().toLowerCase()
 function openWordEditor(id: string) {
   const entry = id ? reviewList().find((x) => x.key === id) : undefined
   const dialog = $<HTMLDialogElement>('#word-editor')
-  const selectedBook = entry?.book || reviewBook || book
+  const selectedBook = entry?.book || (reviewBook === 'textbook' ? lastLesson().key : reviewBook || book)
   dialog.innerHTML = `<form id="saveWord">
     <div class="row"><h3 id="word-title">${entry ? '编辑单词' : '添加单词'}</h3>${ib('cancelWord', 'x', '取消')}</div>
     <input type="hidden" name="original" value="${esc(id)}">
@@ -718,15 +770,16 @@ function saveWord(original: string) {
     hint.textContent = '无法保存，请检查浏览器存储空间。'
     return
   }
-  if (reviewBook) reviewBook = k
+  if (reviewBook) reviewBook = lessonByKey.has(k) ? 'textbook' : k
   render()
   say(original ? '已保存修改' : '已加入错词本')
 }
 function errorBook() {
-  const list = reviewList().filter((x) => !reviewBook || x.book === reviewBook)
+  const list = reviewList().filter((x) => !reviewBook || x.book === reviewBook ||
+    (reviewBook === 'textbook' && lessonByKey.has(x.book)))
   return `<div class="row error-heading">${heading('错词本')}${ib('editWord', 'plus', '添加单词', 'add-word')}</div>
     <dialog id="word-editor" aria-labelledby="word-title"></dialog>
-    <div class="tabs">${['', ...books].map((k) => btn('reviewBook:' + k, k ? labels[k].replace('大学英语', '') : '全部', k === reviewBook ? 'picked' : '')).join('')}</div>
+    <div class="tabs">${['', ...examBooks, 'textbook'].map((k) => btn('reviewBook:' + k, k === 'textbook' ? '课本' : k ? labels[k].replace('大学英语', '') : '全部', k === reviewBook ? 'picked' : '')).join('')}</div>
     <p>${list.length ? '展开单词查看释义，标记已掌握后移出。' : '点击右上角的 ＋ 添加单词，检测错词也会自动收录。'}</p>
     ${list
       .map((x) => {
@@ -751,6 +804,7 @@ function account() {
 function render(scroll = true) {
   const pages: Record<string, () => string> = {
     home,
+    textbook,
     study,
     library,
     test: testPage,
@@ -974,6 +1028,9 @@ async function action(a: string, v: string, form?: FormData) {
     case 'back':
       back()
       break
+    case 'textbook':
+      go('textbook')
+      break
     case 'continueQuiz':
       paused = false
       render()
@@ -996,6 +1053,7 @@ async function action(a: string, v: string, form?: FormData) {
     case 'openBook':
     case 'switch':
       book = v
+      if (currentLesson()) localStorage.setItem(key() + '-lesson', book)
       localStorage.setItem(key(), JSON.stringify({ book, pos }))
       if (a === 'openBook') go('library')
       else render(false)
@@ -1227,7 +1285,10 @@ app.addEventListener(
     if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
       suppress = Date.now() + 350
       if (page === 'study') run(dx < 0 ? 'next' : 'prev')
-      else run('switch', books[(books.indexOf(book) + (dx < 0 ? 1 : 2)) % 3])
+      else {
+        const deck = slides()
+        run('switch', deck[(deck.indexOf(book) + (dx < 0 ? 1 : -1) + deck.length) % deck.length])
+      }
     }
   },
   { passive: true },
@@ -1281,6 +1342,7 @@ app.oninput = (e) => {
 app.onchange = async (e) => {
   const input = e.target as HTMLInputElement
   if (input.id === 'journal-date') run('journal', input.value)
+  if (input.id === 'lesson') run('switch', input.value)
   if (input.id === 'photo' && input.files?.length) {
     const portrait = $<HTMLButtonElement>('#editor .portrait')
     const save = $<HTMLButtonElement>('#editor .pill')
@@ -1335,7 +1397,7 @@ async function init() {
   app.innerHTML = '<div class="loading">Wordmark</div>'
   try {
     await Promise.all(
-      books.map(async (k) => {
+      examBooks.map(async (k) => {
         data[k] = await (await fetch('./' + k + '.json?v=2')).json()
       }),
     )

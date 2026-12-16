@@ -141,9 +141,8 @@ try {
   assert.equal(await wallpaper(), 'none')
   await page.reload()
   await go('openBook:gk')
-  assert.equal(
-    await page.evaluate(() => getComputedStyle(document.body).backgroundColor),
-    'rgb(227, 245, 238)',
+  await page.waitForFunction(
+    () => getComputedStyle(document.body).backgroundColor === 'rgb(227, 245, 238)',
   )
   assert(await box(0).isChecked())
   assert(await box(2).isChecked())

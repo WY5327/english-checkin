@@ -4,6 +4,8 @@
 
 使用高考、四级、六级词库翻卡背词。检测按序号抽取 10 道形近词选择和 10 道中文释义题，答中任一完整义项即可。词库来自 [ECDICT](https://github.com/skywind3000/ECDICT)，授权见 [MIT](public/ECDICT-LICENSE.txt)。词序决定历史题目的含义，已发布的序号必须保持不变。
 
+首页「课本词汇」按 Unit 1–5 和 iExplore 1–2 划分为 10 个独立小节，源自提供的课本照片。每节按印刷顺序收录生词、短语与表达和专有名词，勾选、进度和检测序号在各节内独立计算。检测时选择「课本」可切换小节。词条见 [textbook.ts](src/textbook.ts)，不要重排已发布的词条。
+
 ## 本地运行
 
 Node.js 22.22 或更高版本，运行 `npm ci` 和 `npm run dev`。通过 `npm test` 检查抽题、判分与数据库权限，`npm run build` 构建。
