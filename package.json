@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node --experimental-strip-types --test tests/*.mjs",
     "dev": "vite --base /english-checkin/",
-    "build": "tsc --noEmit && vite build --base /english-checkin/"
+    "build": "tsc --noEmit && vite build --base /english-checkin/",
+    "ui": "node tests/ui.js"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",

@@ -1,301 +1,777 @@
 import './style.css'
-import {createIcons,House,Library,ScanLine,CalendarDays,UserRound,ArrowUpRight,ArrowRight,ChevronLeft,ChevronRight,Check,X,Heart,RotateCw,Search,List,MoveRight,MessageCircle,ArrowLeft,LogOut,RefreshCw,Play,SkipForward,SkipBack,BookOpen,ChevronDown} from 'lucide'
-import {makeQuiz,score,count,matches,day,type Word,type Attempt} from './quiz'
-import {db,readCloud,check,submit} from './cloud'
+import {
+  createIcons,
+  House,
+  Library,
+  ScanLine,
+  CalendarDays,
+  UserRound,
+  ArrowUpRight,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Check,
+  X,
+  Heart,
+  RotateCw,
+  Search,
+  List,
+  MoveRight,
+  ArrowLeft,
+  LogOut,
+  RefreshCw,
+  Play,
+  SkipForward,
+  SkipBack,
+  BookOpen,
+} from 'lucide'
+import {
+  makeQuiz,
+  score,
+  count,
+  matches,
+  day,
+  type Word,
+  type Attempt,
+} from './quiz'
+import { db, readCloud, check, submit } from './cloud'
 
-const $=<T extends HTMLElement=HTMLElement>(selector:string)=>document.querySelector<T>(selector)!
-const app=$('#app')
-const icons={House,Library,ScanLine,CalendarDays,UserRound,ArrowUpRight,ArrowRight,ChevronLeft,ChevronRight,Check,X,Heart,RotateCw,Search,List,MoveRight,MessageCircle,ArrowLeft,LogOut,RefreshCw,Play,SkipForward,SkipBack,BookOpen,ChevronDown}
-const icon=(name:string)=>`<i data-lucide="${name}"></i>`
-const draw=()=>createIcons({icons})
-const esc=(v:unknown)=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const btn=(action:string,text:string,cls='',title='')=>`<button type="button" data-go="${action}" class="${cls}" ${title?'aria-label="'+title+'" title="'+title+'"':''}>${text}</button>`
-const ib=(action:string,name:string,title:string,cls='')=>btn(action,icon(name),'circle '+cls,title)
-const pad=(n:number)=>String(n).padStart(2,'0')
-let notice=0
-function say(message:string){
- const el=$('#toast');el.textContent=message;el.className='on'
- clearTimeout(notice);notice=window.setTimeout(()=>el.className='',3400)
+const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
+  document.querySelector<T>(selector)!
+const app = $('#app')
+const icons = {
+  House,
+  Library,
+  ScanLine,
+  CalendarDays,
+  UserRound,
+  ArrowUpRight,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Check,
+  X,
+  Heart,
+  RotateCw,
+  Search,
+  List,
+  MoveRight,
+  ArrowLeft,
+  LogOut,
+  RefreshCw,
+  Play,
+  SkipForward,
+  SkipBack,
+  BookOpen,
 }
-const labels:Record<string,string>={gk:'高考英语',cet4:'大学英语四级',cet6:'大学英语六级'}
-const titles:Record<string,string>={gk:'Gaokao',cet4:'CET-4',cet6:'CET-6'}
-const books=Object.keys(labels)
-const data:Record<string,Word[]>={}
-const nav=[['home','house','首页'],['library','library','词库'],['test','scan-line','检测'],['records','calendar-days','打卡'],['me','user-round','我的']]
-let page='home', book='gk', pos:Record<string,number>={},selected=day(),week=0
-let cloud:Awaited<ReturnType<typeof readCloud>>={kind:'',records:[],replies:[],positions:[],likes:[]}
-const learner=()=>cloud.kind==='learner'
-const reader=()=>cloud.kind==='reader'
-const key=()=> 'wordmark-v1-'+(cloud.kind||'guest')
-const words=()=>data[book], at=()=>pos[book]||0
-let quiz:Attempt|null=null, detail:Attempt|null=null, busy=false
-function loadState(){
- const local=JSON.parse(localStorage.getItem(key())||'{}')
- pos=local.pos||{}
- if(cloud.kind)for(const row of cloud.positions)pos[row.book]=row.position
- if(books.includes(local.book))book=local.book
- quiz=JSON.parse(sessionStorage.getItem(key()+'-draft')||'null')
+const icon = (name: string) => `<i data-lucide="${name}"></i>`
+const draw = () => createIcons({ icons })
+const esc = (v: unknown) =>
+  String(v ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+const btn = (action: string, text: string, cls = '', title = '') =>
+  `<button type="button" data-go="${action}" class="${cls}" ${title ? 'aria-label="' + title + '" title="' + title + '"' : ''}>${text}</button>`
+const ib = (action: string, name: string, title: string, cls = '') =>
+  btn(action, icon(name), 'circle ' + cls, title)
+const pad = (n: number) => String(n).padStart(2, '0')
+let notice = 0
+function say(message: string) {
+  const el = $('#toast')
+  el.textContent = message
+  el.className = 'on'
+  clearTimeout(notice)
+  notice = window.setTimeout(() => (el.className = ''), 3400)
 }
-function saveQuiz(){
- if(quiz)sessionStorage.setItem(key()+'-draft',JSON.stringify(quiz))
- else sessionStorage.removeItem(key()+'-draft')
+const labels: Record<string, string> = {
+  gk: '高考英语',
+  cet4: '大学英语四级',
+  cet6: '大学英语六级',
 }
-let syncTimer=0
-function savePosition(){
- localStorage.setItem(key(),JSON.stringify({book,pos}))
- if(!learner())return
- const pending=key()+'-pending'
- localStorage.setItem(pending,JSON.stringify({...JSON.parse(localStorage.getItem(pending)||'{}'),[book]:at()}))
- clearTimeout(syncTimer); syncTimer=window.setTimeout(()=>syncPosition(pending),500)
+const titles: Record<string, string> = {
+  gk: 'Gaokao',
+  cet4: 'CET-4',
+  cet6: 'CET-6',
 }
-async function syncPosition(pending:string){
- const row=localStorage.getItem(pending)
- if(!learner()||!row)return
- try{
- const list=Object.entries(JSON.parse(row)).map(([book,position])=>({book,position}))
- await check(await db!.from('progress').upsert(list))
- if(row===localStorage.getItem(pending))localStorage.removeItem(pending)
- }catch{say('位置已保存在本机，联网后重试')}
+const books = Object.keys(labels)
+const data: Record<string, Word[]> = {}
+const nav = [
+  ['home', 'house', '首页'],
+  ['library', 'library', '词库'],
+  ['test', 'scan-line', '检测'],
+  ['records', 'calendar-days', '打卡'],
+  ['me', 'user-round', '我的'],
+]
+let page = 'home',
+  book = 'gk',
+  pos: Record<string, number> = {},
+  selected = day(),
+  week = 0
+let cloud: Awaited<ReturnType<typeof readCloud>> = {
+  kind: '',
+  records: [],
+  replies: [],
+  positions: [],
+  likes: [],
 }
-const dateOf=(q:Attempt)=>day(Date.parse(q.created_at!))
+const learner = () => cloud.kind === 'learner'
+const reader = () => cloud.kind === 'reader'
+const key = () => 'wordmark-v1-' + (cloud.kind || 'guest')
+const words = () => data[book],
+  at = () => pos[book] || 0
+let quiz: Attempt | null = null,
+  detail: Attempt | null = null,
+  busy = false
+const localLog = 'wordmark-checkins-v1'
+function loadState() {
+  if (!cloud.kind)
+    cloud.records = JSON.parse(localStorage.getItem(localLog) || '[]')
+  const local = JSON.parse(localStorage.getItem(key()) || '{}')
+  pos = local.pos || {}
+  if (cloud.kind)
+    for (const row of cloud.positions) pos[row.book] = row.position
+  if (books.includes(local.book)) book = local.book
+  quiz = JSON.parse(sessionStorage.getItem(key() + '-draft') || 'null')
+}
+function saveQuiz() {
+  if (quiz) sessionStorage.setItem(key() + '-draft', JSON.stringify(quiz))
+  else sessionStorage.removeItem(key() + '-draft')
+}
+let syncTimer = 0
+function savePosition() {
+  localStorage.setItem(key(), JSON.stringify({ book, pos }))
+  if (!learner()) return
+  const pending = key() + '-pending'
+  localStorage.setItem(
+    pending,
+    JSON.stringify({
+      ...JSON.parse(localStorage.getItem(pending) || '{}'),
+      [book]: at(),
+    }),
+  )
+  clearTimeout(syncTimer)
+  syncTimer = window.setTimeout(() => syncPosition(pending), 500)
+}
+async function syncPosition(pending: string) {
+  const row = localStorage.getItem(pending)
+  if (!learner() || !row) return
+  try {
+    const list = Object.entries(JSON.parse(row)).map(([book, position]) => ({
+      book,
+      position,
+    }))
+    await check(await db!.from('progress').upsert(list))
+    if (row === localStorage.getItem(pending)) localStorage.removeItem(pending)
+  } catch {
+    say('位置已保存在本机，联网后重试')
+  }
+}
+const dateOf = (q: Attempt) => day(Date.parse(q.created_at!))
 
-const dates=()=>new Set(cloud.records.map(dateOf))
-const offset=(n:number)=>day(Date.now()+n*86400000)
-function streak(){
- const set=dates();let n=0,start=set.has(day())?0:1
- while(set.has(offset(-n-start)))n++
- return n
+const dates = () => new Set(cloud.records.map(dateOf))
+const offset = (n: number) => day(Date.now() + n * 86400000)
+function streak() {
+  const set = dates()
+  let n = 0,
+    start = set.has(day()) ? 0 : 1
+  while (set.has(offset(-n - start))) n++
+  return n
 }
-function weekStrip(){
- const set=dates(),mon=(new Date(day()).getUTCDay()+6)%7
- return `<div class="week">${Array.from('一二三四五六日',(d,i)=>{
- const date=offset(i-mon+week*7)
- return btn('date:'+date,`<small>${d}</small><strong>${date.slice(-2)}</strong><i class="${set.has(date)?'dot':''}"></i>`,date===selected?'picked':'',date)
- }).join('')}</div>`
+function weekStrip() {
+  const set = dates(),
+    mon = (new Date(day()).getUTCDay() + 6) % 7
+  return `<div class="week">${Array.from('一二三四五六日', (d, i) => {
+    const date = offset(i - mon + week * 7)
+    return btn(
+      'date:' + date,
+      `<small>${d}</small><strong>${date.slice(-2)}</strong><i class="${set.has(date) ? 'dot' : ''}"></i>`,
+      date === selected ? 'picked' : '',
+      date,
+    )
+  }).join('')}</div>`
 }
-function calendar(){
- return `<div class="row"><h3>${+selected.slice(5,7)} 月打卡</h3><div>${ib('prevWeek','chevron-left','上周')}${ib('nextWeek','chevron-right','下周')}</div></div>${weekStrip()}`
+function calendar() {
+  return `<div class="row"><h3>${+selected.slice(5, 7)} 月打卡</h3><div>${ib('prevWeek', 'chevron-left', '上周')}${ib('nextWeek', 'chevron-right', '下周')}</div></div>${weekStrip()}`
 }
-function timeLine(list:Attempt[]){
- return list.map(q=>btn('detail:'+q.id,`<span><b>${titles[q.book]} · ${score(q)} 分</b><small>${dateOf(q)}　${count(q)} 词</small></span>${icon('chevron-right')}`,'entry')).join('')||
- `<div class="empty">${icon('calendar-days')}<b>${cloud.kind?'当天还没有打卡':'登录查看打卡记录'}</b><small>${cloud.kind?'完成检测并交卷后会自动记录。':db?'学习者与陪伴者可查看。':'可以先自由背词和试做检测。'}</small>${cloud.kind?'':btn(db?'me':'test',db?'账号登录':'试做检测', 'pill')}</div>`
+function timeLine(list: Attempt[]) {
+  return (
+    list
+      .map((q) =>
+        btn(
+          'detail:' + q.id,
+          `<span><b>${titles[q.book]} · ${score(q)} 分</b><small>${dateOf(q)}　${count(q)} 词</small></span>${icon('chevron-right')}`,
+          'entry',
+        ),
+      )
+      .join('') ||
+    `<div class="empty">${icon('calendar-days')}<b>${cloud.kind ? '当天还没有打卡' : db ? '登录查看打卡记录' : '当天还没有打卡'}</b><small>${cloud.kind ? '完成检测并交卷后会自动记录。' : db ? '学习者与陪伴者可查看。' : '完成检测后可保存到本机。'}</small>${cloud.kind ? '' : btn(db ? 'me' : 'test', db ? '账号登录' : '去检测', 'pill')}</div>`
+  )
 }
-function aside(){
- return `<aside>${calendar()}<div class="summary"><span><b>${streak()}</b> 连续天数</span><span><b>${dates().size}</b> 累计天数</span></div><div class="row"><h3>最近打卡</h3>${ib('records','arrow-up-right','全部打卡')}</div>${timeLine(cloud.records.slice(0,4))}</aside>`
+function aside() {
+  return `<aside>${calendar()}<div class="summary"><span><b>${streak()}</b> 连续天数</span><span><b>${dates().size}</b> 累计天数</span></div><div class="row"><h3>最近打卡</h3>${ib('records', 'arrow-up-right', '全部打卡')}</div>${timeLine(cloud.records.slice(0, 4))}</aside>`
 }
-function wave(){
- return `<svg viewBox="0 0 600 280" preserveAspectRatio="none" class="wave" aria-hidden="true">${Array.from({length:48},(_,i)=>`<path d="M-50 ${185+i*2} C 165 ${310-i*5} 242 ${220+i*5} 365 ${145+i*1.9} S 465 ${-65+i*6} 690 ${155+i*2}" />`).join('')}</svg>`
+function wave() {
+  return `<svg viewBox="0 0 600 280" preserveAspectRatio="none" class="wave" aria-hidden="true">${Array.from({ length: 48 }, (_, i) => `<path d="M-50 ${185 + i * 2} C 165 ${310 - i * 5} 242 ${220 + i * 5} 365 ${145 + i * 1.9} S 465 ${-65 + i * 6} 690 ${155 + i * 2}" />`).join('')}</svg>`
 }
-function cover(n:number){
- return `<svg class="cover c${n}" viewBox="0 0 80 80" aria-hidden="true">${Array.from({length:23},(_,i)=>n===0?`<ellipse cx="40" cy="40" rx="30" ry="13" transform="rotate(${i*8} 40 40)"/>`:n===1?`<path d="M-8 ${21+i*2} Q 17 ${-20+i*4} 40 ${34+i} T 88 ${31+i*2}"/>`:`<circle cx="${25+i*.8}" cy="${25+i*.8}" r="${5+i*1.4}"/>`).join('')}</svg>`
+function cover(n: number) {
+  return `<svg class="cover c${n}" viewBox="0 0 80 80" aria-hidden="true">${Array.from({ length: 23 }, (_, i) => (n === 0 ? `<ellipse cx="40" cy="40" rx="30" ry="13" transform="rotate(${i * 8} 40 40)"/>` : n === 1 ? `<path d="M-8 ${21 + i * 2} Q 17 ${-20 + i * 4} 40 ${34 + i} T 88 ${31 + i * 2}"/>` : `<circle cx="${25 + i * 0.8}" cy="${25 + i * 0.8}" r="${5 + i * 1.4}"/>`)).join('')}</svg>`
 }
-function bookList(){
- return books.map((k,i)=>btn('study:'+k,`${cover(i)}<span><b>${labels[k]}</b><small>${titles[k]}　${data[k].length.toLocaleString()} 词</small></span><span class="last">第 ${(pos[k]||0)+1} 词</span>${icon('chevron-right')}`,'bookrow')).join('')
+function bookList() {
+  return books
+    .map((k, i) =>
+      btn(
+        'study:' + k,
+        `${cover(i)}<span><b>${labels[k]}</b><small>${titles[k]}　${data[k].length.toLocaleString()} 词</small></span><span class="last">第 ${(pos[k] || 0) + 1} 词</span>${icon('chevron-right')}`,
+        'bookrow',
+      ),
+    )
+    .join('')
 }
-function home(){
- const [w,p]=words()[at()]
- const date=new Date(day()).toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long',timeZone:'UTC'})
- return `<header class="row"><div><small>${date}</small><h1>${reader()?'学习动态':'Today'}</h1></div>${ib('me','user-round','我的','avatar')}</header>
- ${reader()?records():`<div class="stack"><div class="feature" id="swipe">${wave()}
- <div class="row"><b>${icon('book-open')} ${labels[book]}</b><span>${at()+1} / ${words().length}</span></div>
- <h2>${esc(w)}</h2><div class="ipa">${p?'/'+esc(p)+'/':''}</div>
- <div class="row">${btn('study:'+book,(at()?'继续背词':'开始背词')+icon('arrow-right'),'pill white')}<div class="dots">${books.map(k=>btn('switch:'+k,'',k===book?'active':'',labels[k])).join('')}</div></div>
+function home() {
+  const [w, p] = words()[at()]
+  const date = new Date(day()).toLocaleDateString('zh-CN', {
+    month: 'long',
+    day: 'numeric',
+    weekday: 'long',
+    timeZone: 'UTC',
+  })
+  return `<header class="row"><div><small>${date}</small><h1>${reader() ? '学习动态' : 'Today'}</h1></div>${ib('me', 'user-round', '我的', 'avatar')}</header>
+ ${
+   reader()
+     ? records()
+     : `<div class="stack"><div class="feature" id="swipe">${wave()}
+ <div class="row"><b>${icon('book-open')} ${labels[book]}</b><span>${at() + 1} / ${words().length}</span></div>
+ <h2>${esc(w)}</h2><div class="ipa">${p ? '/' + esc(p) + '/' : ''}</div>
+ <div class="row">${btn('study:' + book, (at() ? '继续背词' : '开始背词') + icon('arrow-right'), 'pill white')}<div class="dots">${books.map((k) => btn('switch:' + k, '', k === book ? 'active' : '', labels[k])).join('')}</div></div>
  </div></div>
- <div class="row section"><h3>我的词库</h3>${btn('library','全部词库 '+icon('arrow-up-right'),'sub')}</div>${bookList()}`}
- <div class="mobileOnly">${reader()?'':aside()}</div>`
+ <div class="row section"><h3>我的词库</h3>${btn('library', '全部词库 ' + icon('arrow-up-right'), 'sub')}</div>${bookList()}`
+ }
+ <div class="mobileOnly">${reader() ? '' : aside()}</div>`
 }
-const tabs=()=>`<div class="tabs">${books.map(k=>btn('switch:'+k,labels[k].replace('大学英语',''),k===book?'picked':'')).join('')}</div>`
-function library(){
- return `<h1>单词库</h1>${tabs()}<div class="row album">${cover(books.indexOf(book))}<div><h2>${titles[book]}</h2><small>${words().length} 词</small>${btn('study:'+book,icon('play')+' 从第 '+(at()+1)+' 词开始','pill')}</div></div><label class="search">${icon('search')}<input id="search" placeholder="搜索单词、中文或序号" autocomplete="off"></label><div id="list"></div>`
+const tabs = () =>
+  `<div class="tabs">${books.map((k) => btn('switch:' + k, labels[k].replace('大学英语', ''), k === book ? 'picked' : '')).join('')}</div>`
+function library() {
+  return `<h1>单词库</h1>${tabs()}<div class="row album">${cover(books.indexOf(book))}<div><h2>${titles[book]}</h2><small>${words().length} 词</small>${btn('study:' + book, icon('play') + ' 从第 ' + (at() + 1) + ' 词开始', 'pill')}</div></div><label class="search">${icon('search')}<input id="search" placeholder="搜索单词、中文或序号" autocomplete="off"></label><div id="list"></div>`
 }
-let limit=50
-function results(){
- const text=($<HTMLInputElement>('#search').value||'').toLowerCase().trim()
- const hits=words().map((w,i)=>({w,i})).filter(({w,i})=>!text||String(i+1)===text||w[0].toLowerCase().includes(text)||w[2].some(x=>x.includes(text)))
- $('#list').innerHTML=hits.slice(0,limit).map(({w,i})=>btn('word:'+i,`<small>${i+1}</small><b>${esc(w[0])}</b><span>${esc(w[2].slice(0,2).join('，'))}</span>`,'line')).join('')+(hits.length>limit?btn('more','显示更多','pill'):'')||'<p>没有匹配的单词</p>'
+let limit = 50
+function results() {
+  const text = ($<HTMLInputElement>('#search').value || '').toLowerCase().trim()
+  const hits = words()
+    .map((w, i) => ({ w, i }))
+    .filter(
+      ({ w, i }) =>
+        !text ||
+        String(i + 1) === text ||
+        w[0].toLowerCase().includes(text) ||
+        w[2].some((x) => x.includes(text)),
+    )
+  $('#list').innerHTML =
+    hits
+      .slice(0, limit)
+      .map(({ w, i }) =>
+        btn(
+          'word:' + i,
+          `<small>${i + 1}</small><b>${esc(w[0])}</b><span>${esc(w[2].slice(0, 2).join('，'))}</span>`,
+          'line',
+        ),
+      )
+      .join('') +
+      (hits.length > limit ? btn('more', '显示更多', 'pill') : '') ||
+    '<p>没有匹配的单词</p>'
 }
-function study(){
- const [word,ipa,meanings]=words()[at()]
- return `<div class="row">${ib('library','arrow-left','返回词库')}<b>${labels[book]}</b>${ib('library','list','单词列表')}</div>
- <div class="flip" id="swipe">${btn('flip',`<span class="face front">${wave()}<strong>${esc(word)}</strong><span>${ipa?'/'+esc(ipa)+'/':''}</span><small>轻触查看释义</small></span><span class="face back"><strong>${esc(word)}</strong>${esc(meanings.join('，'))}</span>`,'card')}</div>
- <input type="range" aria-label="跳转到单词" id="range" min="1" max="${words().length}" value="${at()+1}"><div class="row"><small>${at()+1}</small><small>${words().length}</small></div>
- <div class="controls">${ib('prev','skip-back','上一个')}${ib('flip','rotate-cw','翻面','big')}${ib('next','skip-forward','下一个')}</div>
- <div class="center">${btn('test','去检测 '+icon('move-right'),'sub')}</div>`
+function study() {
+  const [word, ipa, meanings] = words()[at()]
+  return `<div class="row">${ib('library', 'arrow-left', '返回词库')}<b>${labels[book]}</b>${ib('library', 'list', '单词列表')}</div>
+ <div class="flip" id="swipe">${btn('flip', `<span class="face front">${wave()}<strong>${esc(word)}</strong><span>${ipa ? '/' + esc(ipa) + '/' : ''}</span><small>轻触查看释义</small></span><span class="face back"><strong>${esc(word)}</strong>${esc(meanings.join('，'))}</span>`, 'card')}</div>
+ <input type="range" aria-label="跳转到单词" id="range" min="1" max="${words().length}" value="${at() + 1}"><div class="row"><small>${at() + 1}</small><small>${words().length}</small></div>
+ <div class="controls">${ib('prev', 'skip-back', '上一个')}${ib('flip', 'rotate-cw', '翻面', 'big')}${ib('next', 'skip-forward', '下一个')}</div>
+ <div class="center">${btn('test', '去检测 ' + icon('move-right'), 'sub')}</div>`
 }
-function testPage(){
- if(!quiz)return `<h1>背诵检测</h1>${tabs()}<div class="album row">${cover(books.indexOf(book))}<div><h2>${titles[book]}</h2><small>形近词选择 10 题 · 中文释义 10 题</small></div></div>
- <form id="start"><h3>检测范围</h3><p>共 ${words().length} 词，至少选择 10 词</p><div class="fields">${['lo','hi'].map((n,i)=>`<label>${i?'结束序号':'起始序号'}<input type="number" required min="1" max="${words().length}" name="${n}" value="${Math.min(words().length-49,Math.max(1,at()-48))+i*49}"></label>`).join('')}</div>
- <button class="pill wide">开始检测 ${icon('arrow-right')}</button><p>${learner()?'交卷后自动打卡，陪伴者可查看成绩、错题和心得。':'当前为试做模式，成绩仅本次可见，不计入打卡。'}</p></form>`
- const q=quiz, idx=q.items.findIndex(a=>a.pending||a.answer===undefined), i=idx<0?19:idx
- const current=q.items[i],bank=data[q.book],w=bank[current.index],mc=i<10
- if(idx<0)return finish(q)
- const done=current.answer!==undefined
- return `<div class="row"><b>${titles[q.book]}　${mc?'形近词选择':'填写中文释义'}</b>${ib('discard','x','结束检测')}</div><p>${pad(i+1)} / 20</p><div class="ticks">${q.items.map((x,j)=>`<i class="${j<=i?'ink':''}"></i>`).join('')}</div>
- <h2 class="question">${esc(mc?w[2].slice(0,2).join('，'):w[0])}</h2>
- ${mc?current.choices.map((id,k)=>btn('choose:'+id,`<small>${'ABCD'[k]}</small>${esc(bank[id][0])}${done&&id===current.index?icon('check'):''}`,'option '+(done?(id===current.index?'picked':current.answer===bank[id][0]?'wrong':''):'') )).join(''):
- `<form id="answer"><input name="answer" aria-label="中文释义" autocomplete="off" required maxlength="100" placeholder="写出一个中文义项" ${done?'disabled':''} value="${esc(current.answer)}">${done?'':'<button class="pill wide">确认答案</button>'}</form>`}
- ${done?`<div class="feedback ${current.correct?'':'shake'}"><b>${icon(current.correct?'check':'x')} ${current.correct?'回答正确':'回答错误'}</b><p>${esc(w[0])}　${esc(w[2].join('，'))}</p>${btn('advance',i===19?'查看成绩':'下一题','pill wide')}</div>`:''}`
+function testPage() {
+  if (!quiz)
+    return `<h1>背诵检测</h1>${tabs()}<div class="album row">${cover(books.indexOf(book))}<div><h2>${titles[book]}</h2><small>形近词选择 10 题 · 中文释义 10 题</small></div></div>
+ <form id="start"><h3>检测范围</h3><p>共 ${words().length} 词，至少选择 10 词</p><div class="fields">${['lo', 'hi'].map((n, i) => `<label>${i ? '结束序号' : '起始序号'}<input type="number" required min="1" max="${words().length}" name="${n}" value="${Math.min(words().length - 49, Math.max(1, at() - 48)) + i * 49}"></label>`).join('')}</div>
+ <button class="pill wide">开始检测 ${icon('arrow-right')}</button><p>${learner() ? '交卷后自动打卡，陪伴者可查看成绩、错题和心得。' : db ? '当前为试做模式，成绩仅本次可见，不计入打卡。' : '检测结束可选择本机打卡，记录仅保存在当前浏览器。'}</p></form>`
+  const q = quiz,
+    idx = q.items.findIndex((a) => a.pending || a.answer === undefined),
+    i = idx < 0 ? 19 : idx
+  const current = q.items[i],
+    bank = data[q.book],
+    w = bank[current.index],
+    mc = i < 10
+  if (idx < 0) return finish(q)
+  const done = current.answer !== undefined
+  return `<div class="row"><b>${titles[q.book]}　${mc ? '形近词选择' : '填写中文释义'}</b>${ib('discard', 'x', '结束检测')}</div><p>${pad(i + 1)} / 20</p><div class="ticks">${q.items.map((x, j) => `<i class="${j <= i ? 'ink' : ''}"></i>`).join('')}</div>
+ <h2 class="question">${esc(mc ? w[2].slice(0, 2).join('，') : w[0])}</h2>
+ ${
+   mc
+     ? current.choices
+         .map((id, k) =>
+           btn(
+             'choose:' + id,
+             `<small>${'ABCD'[k]}</small>${esc(bank[id][0])}${done && id === current.index ? icon('check') : ''}`,
+             'option ' +
+               (done
+                 ? id === current.index
+                   ? 'picked'
+                   : current.answer === bank[id][0]
+                     ? 'wrong'
+                     : ''
+                 : ''),
+           ),
+         )
+         .join('')
+     : `<form id="answer"><input name="answer" aria-label="中文释义" autocomplete="off" required maxlength="100" placeholder="写出一个中文义项" ${done ? 'disabled' : ''} value="${esc(current.answer)}">${done ? '' : '<button class="pill wide">确认答案</button>'}</form>`
+ }
+ ${done ? `<div class="feedback ${current.correct ? '' : 'shake'}"><b>${icon(current.correct ? 'check' : 'x')} ${current.correct ? '回答正确' : '回答错误'}</b><p>${esc(w[0])}　${esc(w[2].join('，'))}</p>${btn('advance', i === 19 ? '查看成绩' : '下一题', 'pill wide')}</div>` : ''}`
 }
-function finish(q:Attempt){
- return `<h1>检测完成</h1>${report(q)}${learner()?`<textarea id="note" placeholder="今天的心得（选填）" maxlength="500">${esc(q.note)}</textarea>${btn('submit','交卷并打卡','pill wide')}`:btn('submit','结束试做','pill wide')}`
+function finish(q: Attempt) {
+  return `<h1>检测完成</h1>${report(q)}${learner() || !db ? `<textarea id="note" placeholder="今天的心得（选填）" maxlength="500">${esc(q.note)}</textarea>${!db ? '<p>仅保存在这台设备的当前浏览器，其他使用此浏览器的人也可看到。清除网站数据会丢失记录。</p>' : ''}${btn('submit', db ? '交卷并打卡' : '保存本机打卡', 'pill wide')}${!db ? btn('trial', '结束试做，不保存', 'sub wide') : ''}` : btn('submit', '结束试做', 'pill wide')}`
 }
-function report(q:Attempt){
- const n=score(q),first=q.items.slice(0,10).filter(x=>x.correct).length
- return `<div class="dial" style="--n:${n}"><strong data-score="${n}">${n}</strong><small>总分 100</small></div>
- <div class="center"><b>${titles[q.book]}　${q.lo} – ${q.hi}　·　${count(q)} 词</b><p>形近词 ${first} / 10　　中文释义 ${n/5-first} / 10</p></div>
- ${n<100?`<details><summary>回顾错题（${20-n/5}）</summary>${q.items.filter(x=>!x.correct).map(x=>{const w=data[q.book][x.index];return `<p><b>${esc(w[0])}</b>　${esc(w[2].join('，'))}<br>你的答案　${esc(x.answer)}</p>`}).join('')}</details>`:''}`
+function report(q: Attempt) {
+  const n = score(q),
+    first = q.items.slice(0, 10).filter((x) => x.correct).length
+  return `<div class="dial" style="--n:${n}"><strong data-score="${n}">${n}</strong><small>总分 100</small></div>
+ <div class="center"><b>${titles[q.book]}　${q.lo} – ${q.hi}　·　${count(q)} 词</b><p>形近词 ${first} / 10　　中文释义 ${n / 5 - first} / 10</p></div>
+ ${
+   n < 100
+     ? `<details><summary>回顾错题（${20 - n / 5}）</summary>${q.items
+         .filter((x) => !x.correct)
+         .map((x) => {
+           const w = data[q.book][x.index]
+           return `<p><b>${esc(w[0])}</b>　${esc(w[2].join('，'))}<br>你的答案　${esc(x.answer)}</p>`
+         })
+         .join('')}</details>`
+     : ''
+ }`
 }
-function records(){
- return `<div class="row"><h1>${reader()?'打卡记录':'我的打卡'}</h1>${cloud.kind?ib('refresh','refresh-cw','刷新记录'):''}</div>${calendar()}<div class="summary"><span><b>${streak()}</b> 连续天数</span><span><b>${dates().size}</b> 累计天数</span></div>
- <h3>${selected}</h3>${timeLine(cloud.records.filter(x=>dateOf(x)===selected))}
- ${cloud.records.length?`<h3 class="section">历史成绩</h3><div class="bars">${cloud.records.slice(0,14).reverse().map(x=>btn('detail:'+x.id,`<i style="height:${score(x)}px"></i>${score(x)}`,'bar',dateOf(x))).join('')}</div>${timeLine(cloud.records)}`:''}`
+function records() {
+  return `<div class="row"><h1>${reader() ? '打卡记录' : !cloud.kind ? '本机打卡' : '我的打卡'}</h1>${cloud.kind ? ib('refresh', 'refresh-cw', '刷新记录') : ''}</div>${calendar()}<div class="summary"><span><b>${streak()}</b> 连续天数</span><span><b>${dates().size}</b> 累计天数</span></div>
+ <h3>${selected}</h3>${timeLine(cloud.records.filter((x) => dateOf(x) === selected))}
+ ${
+   cloud.records.length
+     ? `<h3 class="section">历史成绩</h3><div class="bars">${cloud.records
+         .slice(0, 14)
+         .reverse()
+         .map((x) =>
+           btn(
+             'detail:' + x.id,
+             `<i style="height:${score(x)}px"></i>${score(x)}`,
+             'bar',
+             dateOf(x),
+           ),
+         )
+         .join('')}</div>${timeLine(cloud.records)}`
+     : ''
+ }`
 }
-function info(){
- const q=detail!,liked=cloud.likes.includes(q.id)
- return `<div class="row">${ib('records','arrow-left','返回记录')}<b>${dateOf(q)}　已打卡</b>${btn(reader()?'like':'',icon('heart'),'circle '+(liked?'liked':''),'点赞')}</div>${report(q)}
- <h3>学习心得</h3><p class="wrap">${esc(q.note)||'暂未填写'}</p>
- <h3>留言</h3>${cloud.replies.filter(x=>x.entry===q.id).map(x=>`<p class="wrap">${esc(x.body)}</p>`).join('')||'<p>暂无留言</p>'}
- ${reader()?'<form id="comment"><textarea required maxlength="500" name="body" placeholder="给她留言"></textarea><button class="pill wide">发送留言</button></form>':''}`
+function info() {
+  const q = detail!,
+    liked = cloud.likes.includes(q.id)
+  return `<div class="row">${ib('records', 'arrow-left', '返回记录')}<b>${dateOf(q)}　已打卡</b>${cloud.kind ? btn(reader() ? 'like' : '', icon('heart'), 'circle ' + (liked ? 'liked' : ''), '点赞') : '本机'}</div>${report(q)}
+ <h3>学习心得</h3><p class="wrap">${esc(q.note) || '暂未填写'}</p>
+ ${
+   !cloud.kind
+     ? ''
+     : `<h3>留言</h3>${
+         cloud.replies
+           .filter((x) => x.entry === q.id)
+           .map((x) => `<p class="wrap">${esc(x.body)}</p>`)
+           .join('') || '<p>暂无留言</p>'
+       }`
+ }
+ ${reader() ? '<form id="comment"><textarea required maxlength="500" name="body" placeholder="给她留言"></textarea><button class="pill wide">发送留言</button></form>' : ''}`
 }
-function me(){
- return `<h1>我的</h1>${cloud.kind?`<h2>${learner()?'学习者':'陪伴者'}</h2>${btn('logout',icon('log-out')+'退出登录','pill')}`:db?`<form id="login"><label>用户名<input required name="user" autocomplete="username"></label><label>密码<input required type="password" name="password" autocomplete="current-password"></label><button class="pill wide">登录</button><p>仅限已开通的学习者和陪伴者。</p></form>`:'<h3>访客模式</h3><p>云端账号尚未开通。可以自由背词和试做检测，学习位置保存在此浏览器。</p>'}
+function me() {
+  return `<h1>我的</h1>${cloud.kind ? `<h2>${learner() ? '学习者' : '陪伴者'}</h2>${btn('logout', icon('log-out') + '退出登录', 'pill')}` : db ? `<form id="login"><label>用户名<input required name="user" autocomplete="username"></label><label>密码<input required type="password" name="password" autocomplete="current-password"></label><button class="pill wide">登录</button><p>仅限已开通的学习者和陪伴者。</p></form>` : '<h3>访客模式</h3><p>云端账号尚未开通。学习位置与本机打卡仅保存在当前浏览器，不能跨设备查看。</p>'}
  <p class="section">Wordmark　·　<a href="./ECDICT-LICENSE.txt">ECDICT 词库授权</a></p>`
 }
-function render(scroll=true){
- const focus=['study','test','detail'].includes(page)
- const pages:Record<string,()=>string>={home,study,library,test:testPage,records,detail:info,me}
- const navHtml=nav.map(([id,ic,label])=>btn(id,icon(ic)+'<span>'+label+'</span>',(page==='study'?'library':page==='detail'?'records':page)===id?'active':'',label)).join('')
- app.innerHTML=`<div class="layout ${focus?'focus':''}"><nav>${btn('home','<img src="./mark.svg" alt="">Wordmark','brand')}<div>${navHtml}</div></nav>
- <main class="${page}">${pages[page]()}</main>${focus||reader()&&page==='home'?'':aside()}</div>`
- if(page==='library')results()
- draw()
- if(scroll)window.scrollTo(0,0)
- const gauge=$('[data-score]')
- if(gauge&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
- const start=performance.now()
- const tick=(now:number)=>{const p=Math.min(1,Math.max(0,(now-start)/720));gauge.textContent=String(Math.round(Number(gauge.dataset.score)*p));if(p<1)requestAnimationFrame(tick)}
- requestAnimationFrame(tick)
- }
+function render(scroll = true) {
+  const focus = ['study', 'test', 'detail'].includes(page)
+  const pages: Record<string, () => string> = {
+    home,
+    study,
+    library,
+    test: testPage,
+    records,
+    detail: info,
+    me,
+  }
+  const navHtml = nav
+    .map(([id, ic, label]) =>
+      btn(
+        id,
+        icon(ic) + '<span>' + label + '</span>',
+        (page === 'study'
+          ? 'library'
+          : page === 'detail'
+            ? 'records'
+            : page) === id
+          ? 'active'
+          : '',
+        label,
+      ),
+    )
+    .join('')
+  app.innerHTML = `<div class="layout ${focus || page === 'records' || (reader() && page === 'home') ? 'focus' : ''}"><nav>${btn('home', '<img src="./mark.svg" alt="">Wordmark', 'brand')}<div>${navHtml}</div></nav>
+ <main class="${page}">${pages[page]()}</main>${focus || page === 'records' || (reader() && page === 'home') ? '' : aside()}</div>`
+  if (page === 'library') results()
+  draw()
+  if (scroll) window.scrollTo(0, 0)
+  const gauge = $('[data-score]')
+  if (gauge && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const start = performance.now()
+    const tick = (now: number) => {
+      const p = Math.min(1, Math.max(0, (now - start) / 720))
+      gauge.textContent = String(Math.round(Number(gauge.dataset.score) * p))
+      if (p < 1) requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  }
 }
-function go(p:string){page=p;render()}
-function jump(i:number){
- if(i<0||i>=words().length){say(i<0?'已是第一个单词':'本词库已背到末尾');return}
- pos[book]=i;savePosition();go('study')
+function go(p: string) {
+  page = p
+  render()
 }
-function respond(answer:string){
- const x=quiz!.items.find(item=>item.answer===undefined)
- if(!x||!answer.trim()||quiz!.items.some(x=>x.pending))return
- const w=data[quiz!.book][x.index]
- x.answer=answer.trim()
- x.correct=x.choices.length?answer===w[0]:matches(w,answer)
- x.pending=true
- saveQuiz();render(false)
- $('.feedback').scrollIntoView({block:'nearest'})
+function jump(i: number) {
+  if (i < 0 || i >= words().length) {
+    say(i < 0 ? '已是第一个单词' : '本词库已背到末尾')
+    return
+  }
+  pos[book] = i
+  savePosition()
+  go('study')
 }
-async function refresh(){
- cloud=await readCloud()
+function respond(answer: string) {
+  const x = quiz!.items.find((item) => item.answer === undefined)
+  if (!x || !answer.trim() || quiz!.items.some((x) => x.pending)) return
+  const w = data[quiz!.book][x.index]
+  x.answer = answer.trim()
+  x.correct = x.choices.length ? answer === w[0] : matches(w, answer)
+  x.pending = true
+  saveQuiz()
+  render(false)
+  $('.feedback').scrollIntoView({ block: 'nearest' })
 }
-async function action(a:string,v:string,form?:FormData){
- const n=Number(v)
- if(nav.some(x=>x[0]===a)){
-  if(a==='records'&&cloud.kind)await refresh()
-  go(a);return
- }
- switch(a){
- case 'switch':book=v;localStorage.setItem(key(),JSON.stringify({book,pos}));render(false);break
- case 'study':book=v;jump(at());break
- case 'word':jump(n);break
- case 'more':limit+=50;results();break
- case 'flip':$('.card').classList.toggle('turned');break
- case 'prev':jump(at()-1);break
- case 'next':jump(at()+1);break
- case 'start':
-  try{quiz=makeQuiz(words(),book,Number(form!.get('lo')),Number(form!.get('hi')))}
-  catch{say('请在词库范围内至少选 10 个词');return}
-  saveQuiz();go('test');break
- case 'discard':if(confirm('结束本次检测？未交卷的答案将被清除。')){quiz=null;saveQuiz();render()}break
- case 'choose':respond(data[quiz!.book][n][0]);break
- case 'answer':respond(String(form!.get('answer')));break
- case 'advance':quiz!.items.forEach(x=>delete x.pending);saveQuiz();render();break
- case 'submit':
-  if(!learner()){quiz=null;saveQuiz();go('test');return}
-  quiz!.note=$<HTMLTextAreaElement>('#note').value;saveQuiz()
-  try{detail=await submit(quiz!)}catch{say('打卡未确认，已保留本次答案，请联网后重新交卷');return}
-  cloud.records=[detail,...cloud.records.filter(x=>x.id!==detail!.id)]
-  quiz=null;saveQuiz();selected=day();week=0;go('detail');say('打卡成功');break
- case 'detail':detail=cloud.records.find(x=>x.id===v)!;go('detail');break
- case 'date':selected=v;go('records');break
- case 'prevWeek':case 'nextWeek':week+=a==='prevWeek'?-1:1;selected=offset(week*7);render(false);break
- case 'like':
-  if(!reader())return
-  if(cloud.likes.includes(detail!.id)){
-   await check(await db!.from('likes').delete().eq('entry',detail!.id))
-   cloud.likes=cloud.likes.filter(x=>x!==detail!.id)
-  }else{await check(await db!.from('likes').insert({entry:detail!.id}));cloud.likes.push(detail!.id)}
-  render(false);break
- case 'comment':{
-  const body=String(form!.get('body')).trim()
-  if(!body)return
-  const reply=await check(await db!.from('replies').insert({body,entry:detail!.id}).select().single())
-  cloud.replies.push(reply!);render(false);say('已留言');break}
- case 'refresh':await refresh();render(false);say('已刷新');break
- case 'login':{
-  const user=String(form!.get('user')).trim().toLowerCase()
-  if(!['learner','reader'].includes(user)){say('用户名或密码错误');return}
-  const {error}=await db!.auth.signInWithPassword({email:user+'@wordmark.example.com',password:String(form!.get('password'))})
-  if(error){say('登录失败，请检查账号和网络');return}
-  await refresh();loadState();go('home');break}
- case 'logout':await db!.auth.signOut({scope:'local'});sessionStorage.removeItem(key()+'-draft');location.reload()
- }
+async function refresh() {
+  cloud = await readCloud()
 }
-async function run(a:string,v='',form?:FormData){
- if(busy||!a)return
- busy=true
- try{await action(a,v,form)}
- catch{say('同步失败，请检查网络或重新登录')}
- finally{busy=false}
+async function action(a: string, v: string, form?: FormData) {
+  const n = Number(v)
+  if (nav.some((x) => x[0] === a)) {
+    if ((a === 'records' || a === 'home') && cloud.kind) await refresh()
+    go(a)
+    return
+  }
+  switch (a) {
+    case 'switch':
+      book = v
+      localStorage.setItem(key(), JSON.stringify({ book, pos }))
+      render(false)
+      break
+    case 'study':
+      book = v
+      jump(at())
+      break
+    case 'word':
+      jump(n)
+      break
+    case 'more':
+      limit += 50
+      results()
+      break
+    case 'flip':
+      $('.card').classList.toggle('turned')
+      break
+    case 'prev':
+      jump(at() - 1)
+      break
+    case 'next':
+      jump(at() + 1)
+      break
+    case 'start':
+      try {
+        quiz = makeQuiz(
+          words(),
+          book,
+          Number(form!.get('lo')),
+          Number(form!.get('hi')),
+        )
+      } catch {
+        say('请在词库范围内至少选 10 个词')
+        return
+      }
+      saveQuiz()
+      go('test')
+      break
+    case 'discard':
+      if (confirm('结束本次检测？未交卷的答案将被清除。')) {
+        quiz = null
+        saveQuiz()
+        render()
+      }
+      break
+    case 'choose':
+      respond(data[quiz!.book][n][0])
+      break
+    case 'answer':
+      respond(String(form!.get('answer')))
+      break
+    case 'advance':
+      quiz!.items.forEach((x) => delete x.pending)
+      saveQuiz()
+      render()
+      break
+    case 'trial':
+    case 'submit':
+      if (a === 'trial' || (db && !learner())) {
+        quiz = null
+        saveQuiz()
+        go('test')
+        return
+      }
+      quiz!.note = $<HTMLTextAreaElement>('#note').value
+      saveQuiz()
+      try {
+        if (!db) {
+          detail = { ...quiz!, created_at: new Date().toISOString() }
+          localStorage.setItem(
+            localLog,
+            JSON.stringify([detail, ...cloud.records]),
+          )
+        } else detail = await submit(quiz!)
+      } catch {
+        say(
+          db
+            ? '打卡未确认，已保留本次答案，请联网后重新交卷'
+            : '本机保存失败，请检查浏览器存储空间',
+        )
+        return
+      }
+      cloud.records = [
+        detail,
+        ...cloud.records.filter((x) => x.id !== detail!.id),
+      ]
+      quiz = null
+      saveQuiz()
+      selected = day()
+      week = 0
+      go('detail')
+      say(db ? '打卡成功' : '已保存到本机')
+      break
+    case 'detail':
+      detail = cloud.records.find((x) => x.id === v)!
+      go('detail')
+      break
+    case 'date':
+      selected = v
+      go('records')
+      break
+    case 'prevWeek':
+    case 'nextWeek':
+      week += a === 'prevWeek' ? -1 : 1
+      selected = offset(week * 7)
+      render(false)
+      break
+    case 'like':
+      if (!reader()) return
+      if (cloud.likes.includes(detail!.id)) {
+        await check(await db!.from('likes').delete().eq('entry', detail!.id))
+        cloud.likes = cloud.likes.filter((x) => x !== detail!.id)
+      } else {
+        await check(await db!.from('likes').insert({ entry: detail!.id }))
+        cloud.likes.push(detail!.id)
+      }
+      render(false)
+      break
+    case 'comment': {
+      const body = String(form!.get('body')).trim()
+      if (!body) return
+      const reply = await check(
+        await db!
+          .from('replies')
+          .insert({ body, entry: detail!.id })
+          .select()
+          .single(),
+      )
+      cloud.replies.push(reply!)
+      render(false)
+      say('已留言')
+      break
+    }
+    case 'refresh':
+      await refresh()
+      render(false)
+      say('已刷新')
+      break
+    case 'login': {
+      const user = String(form!.get('user')).trim().toLowerCase()
+      if (!['learner', 'reader'].includes(user)) {
+        say('用户名或密码错误')
+        return
+      }
+      const { error } = await db!.auth.signInWithPassword({
+        email: user + '@wordmark.example.com',
+        password: String(form!.get('password')),
+      })
+      if (error) {
+        say('登录失败，请检查账号和网络')
+        return
+      }
+      await refresh()
+      loadState()
+      go('home')
+      break
+    }
+    case 'logout':
+      await db!.auth.signOut({ scope: 'local' })
+      sessionStorage.removeItem(key() + '-draft')
+      location.reload()
+  }
 }
-let touchX=0,touchY=0,suppress=0
-app.addEventListener('touchstart',e=>{touchX=e.touches[0].clientX;touchY=e.touches[0].clientY},{passive:true})
-app.addEventListener('touchend',e=>{
- if(!(e.target as Element).closest('#swipe'))return
- const dx=e.changedTouches[0].clientX-touchX,dy=e.changedTouches[0].clientY-touchY
- if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)){
-  suppress=Date.now()+350
-  if(page==='study')run(dx<0?'next':'prev')
-  else run('switch',books[(books.indexOf(book)+(dx<0?1:2))%3])
- }
-},{passive:true})
-app.onclick=e=>{
- if(Date.now()<suppress)return
- const command=(e.target as HTMLElement).closest<HTMLElement>('[data-go]')?.dataset.go
- if(command){const [a,v]=command.split(':');run(a,v)}
+async function run(a: string, v = '', form?: FormData) {
+  if (busy || !a) return
+  busy = true
+  try {
+    await action(a, v, form)
+  } catch {
+    say('同步失败，请检查网络或重新登录')
+  } finally {
+    busy = false
+  }
 }
-app.onsubmit=e=>{e.preventDefault();const form=e.target as HTMLFormElement;run(form.id,'',new FormData(form))}
-app.oninput=e=>{
- const target=e.target as HTMLInputElement
- if(target.id==='search'){limit=50;results()}
- if(target.id==='note'&&quiz){quiz.note=target.value;saveQuiz()}
+let touchX = 0,
+  touchY = 0,
+  suppress = 0
+app.addEventListener(
+  'touchstart',
+  (e) => {
+    touchX = e.touches[0].clientX
+    touchY = e.touches[0].clientY
+  },
+  { passive: true },
+)
+app.addEventListener(
+  'touchmove',
+  (e) => {
+    const card = (e.target as Element).closest<HTMLElement>('#swipe')
+    if (!card) return
+    const dx = e.touches[0].clientX - touchX
+    if (Math.abs(dx) > Math.abs(e.touches[0].clientY - touchY)) {
+      card.style.transition = 'none'
+      card.style.transform =
+        'translateX(' +
+        Math.max(-70, Math.min(70, dx * 0.48)) +
+        'px) rotate(' +
+        Math.max(-4, Math.min(4, dx * 0.025)) +
+        'deg)'
+    }
+  },
+  { passive: true },
+)
+app.addEventListener('touchcancel', () => $('#swipe')?.removeAttribute('style'))
+app.addEventListener(
+  'touchend',
+  (e) => {
+    const card = (e.target as Element).closest<HTMLElement>('#swipe')
+    if (!card) return
+    card.style.transition = 'transform .28s ease-out'
+    card.style.transform = ''
+    const dx = e.changedTouches[0].clientX - touchX,
+      dy = e.changedTouches[0].clientY - touchY
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+      suppress = Date.now() + 350
+      if (page === 'study') run(dx < 0 ? 'next' : 'prev')
+      else run('switch', books[(books.indexOf(book) + (dx < 0 ? 1 : 2)) % 3])
+    }
+  },
+  { passive: true },
+)
+app.onclick = (e) => {
+  if (Date.now() < suppress) return
+  const command = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')
+    ?.dataset.go
+  if (command) {
+    const [a, v] = command.split(':')
+    run(a, v)
+  }
 }
-app.onchange=e=>{const input=e.target as HTMLInputElement;if(input.id==='range')jump(Number(input.value)-1)}
-document.onkeydown=e=>{
- if(e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement||e.repeat)return
- if(page==='study'){
- const a=({ArrowLeft:'prev',ArrowRight:'next',' ':'flip'} as Record<string,string>)[e.key]
- if(a){e.preventDefault();run(a)}
- }
- if(page==='test'&&e.key==='Enter'&&$('.feedback')){e.preventDefault();run('advance')}
+app.onsubmit = (e) => {
+  e.preventDefault()
+  const form = e.target as HTMLFormElement
+  run(form.id, '', new FormData(form))
 }
-window.addEventListener('online',()=>syncPosition(key()+'-pending'))
-async function init(){
- app.innerHTML='<div class="loading">Wordmark</div>'
- try{
- await Promise.all(books.map(async k=>{data[k]=await (await fetch('./'+k+'.json')).json()}))
- }catch{app.innerHTML='<div class="loading">词库加载失败，请刷新重试</div>';return}
- if(db)try{if((await db.auth.getSession()).data.session)await refresh()}catch{say('云端连接失败，当前为访客模式')}
- loadState()
- if(learner()){const pending=key()+'-pending';Object.assign(pos,JSON.parse(localStorage.getItem(pending)||'{}'));syncPosition(pending)}
- render()
+app.oninput = (e) => {
+  const target = e.target as HTMLInputElement
+  if (target.id === 'search') {
+    limit = 50
+    results()
+  }
+  if (target.id === 'note' && quiz) {
+    quiz.note = target.value
+    saveQuiz()
+  }
+}
+app.onchange = (e) => {
+  const input = e.target as HTMLInputElement
+  if (input.id === 'range') jump(Number(input.value) - 1)
+}
+document.onkeydown = (e) => {
+  if (
+    e.target instanceof HTMLInputElement ||
+    e.target instanceof HTMLTextAreaElement ||
+    e.repeat
+  )
+    return
+  if (page === 'study') {
+    const a = (
+      { ArrowLeft: 'prev', ArrowRight: 'next', ' ': 'flip' } as Record<
+        string,
+        string
+      >
+    )[e.key]
+    if (a) {
+      e.preventDefault()
+      run(a)
+    }
+  }
+  if (
+    page === 'test' &&
+    e.key === 'Enter' &&
+    $('.feedback') &&
+    !e.isComposing
+  ) {
+    e.preventDefault()
+    run('advance')
+  }
+}
+window.addEventListener('online', () => syncPosition(key() + '-pending'))
+async function init() {
+  app.innerHTML = '<div class="loading">Wordmark</div>'
+  try {
+    await Promise.all(
+      books.map(async (k) => {
+        data[k] = await (await fetch('./' + k + '.json')).json()
+      }),
+    )
+  } catch {
+    app.innerHTML = '<div class="loading">词库加载失败，请刷新重试</div>'
+    return
+  }
+  if (db)
+    try {
+      if ((await db.auth.getSession()).data.session) await refresh()
+    } catch {
+      say('云端连接失败，当前为访客模式')
+    }
+  loadState()
+  if (learner()) {
+    const pending = key() + '-pending'
+    Object.assign(pos, JSON.parse(localStorage.getItem(pending) || '{}'))
+    syncPosition(pending)
+  }
+  render()
 }
 init()
-
