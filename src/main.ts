@@ -1,7 +1,12 @@
 import './style.css'
 import './cherry.css'
+import './personal.css'
+import { avatarFrom, dailyStats, mistakes } from './personal'
 import {
   createIcons,
+  Camera,
+  Pencil,
+  BookMarked,
   ScanLine,
   CalendarDays,
   Palette,
@@ -36,6 +41,9 @@ const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!
 const app = $('#app')
 const icons = {
+  Camera,
+  Pencil,
+  BookMarked,
   ScanLine,
   CalendarDays,
   Palette,
@@ -91,7 +99,7 @@ const data: Record<string, Word[]> = {}
 const nav = [
   ['home', 'book-open', '背词'],
   ['test', 'scan-line', '检测'],
-  ['records', 'calendar-days', '打卡'],
+  ['me', 'user-round', '我的'],
 ]
 let page = 'home',
   book = 'gk',
@@ -108,6 +116,11 @@ let cloud: Awaited<ReturnType<typeof readCloud>> = {
 const learner = () => cloud.kind === 'learner'
 const reader = () => cloud.kind === 'reader'
 const key = () => 'wordmark-v1-' + (cloud.kind || 'guest')
+let profile = { name: '', photo: '' }
+let mastered: Record<string, string> = {}
+let journalDate = day()
+let metric: 'accuracy' | 'average' = 'accuracy'
+let reviewBook = ''
 const words = () => data[book],
   at = () => pos[book] || 0
 let quiz: Attempt | null = null,
@@ -139,6 +152,10 @@ function mergePositions(rows: Progress[]) {
   for (const row of cloud.positions) pos[row.book] = row.position
 }
 function loadState() {
+  profile = JSON.parse(
+    localStorage.getItem(key() + '-profile') || '{"name":"","photo":""}',
+  )
+  mastered = JSON.parse(localStorage.getItem(key() + '-mastered') || '{}')
   if (!cloud.kind)
     cloud.records = JSON.parse(localStorage.getItem(localLog) || '[]')
   const local = JSON.parse(localStorage.getItem(key()) || '{}')
@@ -252,10 +269,9 @@ function home() {
     weekday: 'long',
     timeZone: 'UTC',
   })
-  return `<header class="row"><div class="home-title">${trail.length ? backButton() : ''}<div><small>${date}</small><h1>Today</h1></div></div>
+  return `<header class="row"><div class="home-title">${trail.length ? backButton() : ''}<div><small>${date}</small><h1>${esc(profile.name) || 'Today'}</h1></div></div>
     <div class="home-actions">
       <button type="button" class="circle" data-go="palette" aria-label="切换页面主题" aria-haspopup="dialog" aria-controls="palette">${icon('palette')}</button>
-      ${ib('me', 'user-round', '我的')}
     </div>
   </header>
   ${palette()}
@@ -498,8 +514,99 @@ function info() {
  }
  ${reader() ? '<form id="comment"><textarea required maxlength="500" name="body" placeholder="给她留言"></textarea><button class="pill wide">发送留言</button></form>' : ''}`
 }
+
+function avatar(photo = profile.photo) {
+  return photo
+    ? `<img class="avatar" src="${esc(photo)}" alt="">`
+    : icon('user-round')
+}
+function editProfile() {
+  return `<dialog id="editor" aria-labelledby="edit-title">
+    <form id="profile">
+    <div class="row"><h3 id="edit-title">编辑资料</h3>${ib('cancelEdit', 'x', '取消')}</div>
+    <button type="button" class="portrait" data-go="upload" aria-label="选择头像">${avatar()}<span>${icon('camera')}</span></button>
+    <input type="file" hidden id="photo" accept="image/*">
+    <label>昵称<input name="nickname" maxlength="16" placeholder="输入昵称" value="${esc(profile.name)}"></label>
+    <small>点头像选择图片。资料仅保存在当前浏览器。</small>
+    <button class="pill wide">保存资料</button></form>
+  </dialog>`
+}
+function performanceChart() {
+  const days = dailyStats(cloud.records, journalDate)
+  const current = days.find((d) => d.date === journalDate)!
+  const unit = metric === 'accuracy' ? '%' : ' 分'
+  const value = (n: number | null) =>
+    n === null ? '—' : Number(n.toFixed(1)) + unit
+  const lines = days
+    .map((d, i) => {
+      const prev = days[i - 1]?.[metric]
+      const v = d[metric]
+      if (prev == null || v == null) return ''
+      return `<line x1="${i * 40 - 20}" x2="${i * 40 + 20}" y1="${100 - prev}" y2="${100 - v}" vector-effect="non-scaling-stroke"/>`
+    })
+    .join('')
+  return `<section class="panel">
+    <div class="row"><h3>每日检测</h3><div class="metrics">
+    <button data-go="metric:accuracy" aria-pressed="${metric === 'accuracy'}">正确率</button>
+    <button data-go="metric:average" aria-pressed="${metric === 'average'}">平均分</button></div></div>
+    <div class="stat"><strong>${value(current[metric])}</strong><small>${current.date.slice(5).replace('-', '/')} · ${current.count ? `检测 ${current.count} 次，答对 ${current.correct} / ${current.total} 题` : '未检测'}</small></div>
+    <div class="plot">
+      ${days.some((d) => d.count) ? '<div class="axis" aria-hidden="true"><span>100</span><span>50</span><span>0</span></div>' : '<small class="empty-plot">这七天还没有检测记录</small>'}
+      <svg viewBox="0 0 280 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
+      ${days
+        .map(
+          (
+            d,
+          ) => `<button data-go="journal:${d.date}" aria-pressed="${d === current}" aria-label="${d.date} ${d.count ? value(d[metric]) : '未检测'}">
+        ${d[metric] !== null ? `<i style="bottom:${d[metric]}%"></i>` : ''}<span>${d.date.slice(5).replace('-', '/')}</span></button>`,
+        )
+        .join('')}
+    </div>
+  </section>`
+}
+const reflectionKey = () => key() + '-reflection-' + journalDate
 function me() {
-  return `${heading('我的')}${cloud.kind ? `<h2>${learner() ? '学习者' : '陪伴者'}</h2>${btn('logout', icon('log-out') + '退出登录', 'pill')}` : db ? `<form id="login"><label>用户名<input required name="user" autocomplete="username"></label><label>密码<input required type="password" name="password" autocomplete="current-password"></label><button class="pill wide">登录</button><p>仅限已开通的学习者和陪伴者。</p></form>` : '<h3>访客模式</h3><p>云端账号尚未开通。学习位置与本机打卡仅保存在当前浏览器，不能跨设备查看。</p>'}
+  const name =
+    profile.name || (learner() ? '学习者' : reader() ? '陪伴者' : '访客')
+  const total = books.reduce((sum, k) => sum + completedWords(k).size, 0)
+  const errors = mistakes(cloud.records, mastered)
+  return `${heading('我的')}
+    <button class="identity" data-go="edit" aria-label="编辑个人资料">
+      <span class="portrait">${avatar()}</span>
+      <span><b>${esc(name)}</b><small>${reader() ? '陪伴者' : `已背 ${total} 词`} · 检测 ${cloud.records.length} 次</small></span>${icon('pencil')}
+    </button>${editProfile()}
+    <div class="personal-links">
+      ${btn('records', icon('calendar-days') + '<span><b>打卡</b><small>累计 ' + dates().size + ' 天</small></span>' + icon('chevron-right'), 'panel')}
+      ${btn('errors', icon('book-marked') + '<span><b>错词本</b><small>' + errors.length + ' 词待复习</small></span>' + icon('chevron-right'), 'panel')}
+    </div>
+    <div class="personal">
+      <section class="panel reflection">
+        <div class="row"><h3>每日自我总结</h3><input type="date" aria-label="总结日期" value="${journalDate}" max="${day()}" id="journal-date"></div>
+        <textarea id="reflection" aria-label="每日自我总结" maxlength="2000" placeholder="今天记住了哪些词？明天想复习什么？">${esc(localStorage.getItem(reflectionKey()))}</textarea>
+        <div class="row"><small role="status" id="saved">自动保存在本机</small>${journalDate !== day() ? btn('journal:' + day(), '回到今天', 'sub') : ''}</div>
+      </section>
+      ${performanceChart()}
+    </div>
+    <details class="account" ${db && !cloud.kind ? 'open' : ''}><summary>账号与数据</summary>${account()}</details>`
+}
+function errorBook() {
+  const errors = mistakes(cloud.records, mastered)
+  const list = errors.filter((x) => !reviewBook || x.book === reviewBook)
+  return `${heading('错词本')}
+    <div class="tabs">${['', ...books].map((k) => btn('reviewBook:' + k, k ? labels[k].replace('大学英语', '') : '全部', k === reviewBook ? 'picked' : '')).join('')}</div>
+    <p>${list.length ? '点开单词回顾释义，标记已掌握后移出。' : '这里还没有待复习的错词。'}</p>
+    ${list
+      .map((x) => {
+        const [term, , meanings, groups] = data[x.book][x.index]
+        return `<details class="mistake"><summary><b>${esc(term)}</b> ${parts(groups)}<small>${labels[x.book]} · ${x.date}</small></summary>
+        <p>${esc(meanings.join('，'))}</p>
+        <div class="row"><small class="wrap">上次错答　${esc(x.answer)}</small>
+        ${btn('master:' + x.key, icon('check') + '已掌握', 'pill')}</div></details>`
+      })
+      .join('')}`
+}
+function account() {
+  return `${cloud.kind ? `<h2>${learner() ? '学习者' : '陪伴者'}</h2>${btn('logout', icon('log-out') + '退出登录', 'pill')}` : db ? `<form id="login"><label>用户名<input required name="user" autocomplete="username"></label><label>密码<input required type="password" name="password" autocomplete="current-password"></label><button class="pill wide">登录</button><p>仅限已开通的学习者和陪伴者。</p></form>` : '<h3>访客模式</h3><p>云端账号尚未开通。学习位置与本机打卡仅保存在当前浏览器，不能跨设备查看。</p>'}
  <p class="section">Wordmark　·　<a href="./ECDICT-LICENSE.txt">ECDICT 词库授权</a></p>`
 }
 function render(scroll = true) {
@@ -511,18 +618,19 @@ function render(scroll = true) {
     records,
     detail: info,
     me,
+    errors: errorBook,
   }
   const active =
     page === 'test'
       ? 'test'
-      : ['detail', 'records'].includes(page)
-        ? 'records'
+      : ['me', 'errors', 'records', 'detail'].includes(page)
+        ? 'me'
         : 'home'
   const navHtml = nav
     .map(([id, ic, label]) =>
       btn(
         id,
-        icon(ic) + '<span>' + label + '</span>',
+        (id === 'me' ? avatar() : icon(ic)) + '<span>' + label + '</span>',
         active === id ? 'active' : '',
         label,
       ),
@@ -532,6 +640,9 @@ function render(scroll = true) {
   <main class="${page}">${pages[page]()}</main></div>`
   if (page === 'library') results()
   draw()
+  if (page === 'me') {
+    $<HTMLDialogElement>('#editor').onclose = () => render(false)
+  }
   if (scroll) window.scrollTo(0, 0)
   const gauge = $('[data-score]')
   if (gauge && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -577,7 +688,7 @@ function back() {
     return
   }
   const view = trail.pop()
-  page = view?.page ?? 'home'
+  page = view?.page ?? (page === 'records' ? 'me' : 'home')
   if (view) {
     if (page !== 'home') book = view.book
     selected = view.selected
@@ -633,16 +744,77 @@ async function refresh() {
 }
 async function action(a: string, v: string, form?: FormData) {
   const n = Number(v)
-  if (nav.some((x) => x[0] === a) || a === 'me') {
-    if (a === 'records' && page !== 'detail') {
+  if (nav.some((x) => x[0] === a) || a === 'records') {
+    if (a === 'me') journalDate = day()
+    if (a === 'records') {
       selected = day()
       week = 0
     }
-    if ((a === 'records' || a === 'home') && cloud.kind) await refresh()
+    if ((a === 'records' || a === 'home' || a === 'me') && cloud.kind)
+      await refresh()
+    if (a === 'me' && ['errors', 'records', 'detail'].includes(page)) {
+      if (page === 'detail') trail.pop()
+      if (trail.at(-1)?.page === 'me') trail.pop()
+      page = 'me'
+    }
     go(a)
     return
   }
   switch (a) {
+    case 'edit':
+      $<HTMLDialogElement>('#editor').showModal()
+      break
+    case 'cancelEdit':
+      $<HTMLDialogElement>('#editor').close()
+      break
+    case 'upload':
+      $('#photo').click()
+      break
+    case 'profile': {
+      const draft = {
+        name: String(form!.get('nickname')).trim(),
+        photo: $<HTMLImageElement>('#editor .avatar')?.src || '',
+      }
+      try {
+        localStorage.setItem(key() + '-profile', JSON.stringify(draft))
+        profile = draft
+        $<HTMLDialogElement>('#editor').close()
+      } catch {
+        $('#editor small').textContent = '保存失败，请检查浏览器存储空间'
+      }
+      break
+    }
+    case 'metric':
+      metric = v === 'accuracy' ? 'accuracy' : 'average'
+      render(false)
+      break
+    case 'journal':
+      if (v && v <= day()) journalDate = v
+      render(false)
+      break
+    case 'errors':
+      reviewBook = ''
+      go('errors')
+      break
+    case 'reviewBook':
+      reviewBook = v
+      render(false)
+      break
+    case 'master': {
+      const entry = mistakes(cloud.records, mastered).find((x) => x.key === v)
+      if (!entry) return
+      const updated = { ...mastered, [v]: entry.id }
+      try {
+        localStorage.setItem(key() + '-mastered', JSON.stringify(updated))
+        mastered = updated
+      } catch {
+        say('无法保存掌握状态，请检查浏览器存储空间')
+        return
+      }
+      render(false)
+      say('已从错词本移出')
+      break
+    }
     case 'back':
       back()
       break
@@ -766,7 +938,10 @@ async function action(a: string, v: string, form?: FormData) {
       saveQuiz()
       selected = day()
       week = 0
-      go('records')
+      journalDate = day()
+      trail.push({ ...currentView(), page: 'me', scroll: 0 })
+      page = 'records'
+      render()
       say(db ? '打卡成功' : '已保存到本机')
       break
     case 'detail':
@@ -917,6 +1092,14 @@ app.onsubmit = (e) => {
 }
 app.oninput = (e) => {
   const target = e.target as HTMLInputElement
+  if (target.id === 'reflection') {
+    try {
+      localStorage.setItem(reflectionKey(), target.value)
+      $('#saved').textContent = '已保存到本机'
+    } catch {
+      $('#saved').textContent = '保存失败，请复制文字后再离开'
+    }
+  }
   if (target.id === 'search') {
     limit = 50
     results()
@@ -927,8 +1110,25 @@ app.oninput = (e) => {
     saveQuiz()
   }
 }
-app.onchange = (e) => {
+app.onchange = async (e) => {
   const input = e.target as HTMLInputElement
+  if (input.id === 'journal-date') run('journal', input.value)
+  if (input.id === 'photo' && input.files?.length) {
+    const portrait = $<HTMLButtonElement>('#editor .portrait')
+    const save = $<HTMLButtonElement>('#editor .pill')
+    const hint = $('#editor small')
+    portrait.disabled = save.disabled = true
+    try {
+      const src = await avatarFrom(input.files[0])
+      portrait.firstElementChild!.outerHTML = avatar(src)
+      hint.textContent = '保存后，所有页面都会使用这个头像。'
+    } catch {
+      hint.textContent = '无法读取图片，请更换一张图片。'
+    } finally {
+      portrait.disabled = save.disabled = false
+      input.value = ''
+    }
+  }
   if (input.type === 'checkbox') changeCompletion(input)
   if (input.id === 'range') jump(Number(input.value) - 1)
 }
