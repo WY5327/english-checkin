@@ -4,6 +4,7 @@ import './personal.css'
 import { avatarFrom, dailyStats, mistakes } from './personal'
 import {
   createIcons,
+  Plus,
   Camera,
   Pencil,
   BookMarked,
@@ -41,6 +42,7 @@ const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!
 const app = $('#app')
 const icons = {
+  Plus,
   Camera,
   Pencil,
   BookMarked,
@@ -117,7 +119,16 @@ const learner = () => cloud.kind === 'learner'
 const reader = () => cloud.kind === 'reader'
 const key = () => 'wordmark-v1-' + (cloud.kind || 'guest')
 let profile = { name: '', photo: '' }
-let mastered: Record<string, string> = {}
+type SavedWord = {
+  key: string
+  book: string
+  index: number
+  term: string
+  meaning: string
+  date: string
+}
+type Notebook = { manual: SavedWord[]; mastered: Record<string, string> }
+let notebook: Notebook
 let journalDate = day()
 let metric: 'accuracy' | 'average' = 'accuracy'
 let reviewBook = ''
@@ -155,7 +166,13 @@ function loadState() {
   profile = JSON.parse(
     localStorage.getItem(key() + '-profile') || '{"name":"","photo":""}',
   )
-  mastered = JSON.parse(localStorage.getItem(key() + '-mastered') || '{}')
+  const saved = localStorage.getItem(key() + '-notebook')
+  notebook = saved
+    ? JSON.parse(saved)
+    : {
+        manual: [],
+        mastered: JSON.parse(localStorage.getItem(key() + '-mastered') || '{}'),
+      }
   if (!cloud.kind)
     cloud.records = JSON.parse(localStorage.getItem(localLog) || '[]')
   const local = JSON.parse(localStorage.getItem(key()) || '{}')
@@ -569,7 +586,7 @@ function me() {
   const name =
     profile.name || (learner() ? '学习者' : reader() ? '陪伴者' : '访客')
   const total = books.reduce((sum, k) => sum + completedWords(k).size, 0)
-  const errors = mistakes(cloud.records, mastered)
+  const errors = reviewList()
   return `${heading('我的')}
     <button class="identity" data-go="edit" aria-label="编辑个人资料">
       <span class="portrait">${avatar()}</span>
@@ -589,18 +606,134 @@ function me() {
     </div>
     <details class="account" ${db && !cloud.kind ? 'open' : ''}><summary>账号与数据</summary>${account()}</details>`
 }
+
+function reviewList() {
+  const records = quiz
+    ? [{ ...quiz, created_at: new Date().toISOString() }, ...cloud.records]
+    : cloud.records
+  const errors = mistakes(records, notebook.mastered)
+  const byKey = new Map(errors.map((x) => [x.key, x]))
+  const manual = notebook.manual.map((word) => {
+    const wrong = byKey.get(word.key)
+    byKey.delete(word.key)
+    return {
+      ...word,
+      id: wrong?.id,
+      answer: wrong?.answer,
+      date: wrong?.date ?? word.date,
+    }
+  })
+  return [
+    ...manual,
+    ...Array.from(byKey.values(), (x) => {
+      const [term, , meanings] = data[x.book][x.index]
+      return { ...x, term, meaning: meanings.join('，') }
+    }),
+  ]
+}
+function saveNotebook(next: Notebook) {
+  try {
+    localStorage.setItem(key() + '-notebook', JSON.stringify(next))
+    notebook = next
+    return true
+  } catch {
+    return false
+  }
+}
+const normalizeTerm = (word: string) => word.trim().toLowerCase()
+function openWordEditor(id: string) {
+  const entry = id ? reviewList().find((x) => x.key === id) : undefined
+  const dialog = $<HTMLDialogElement>('#word-editor')
+  const selectedBook = entry?.book || reviewBook || book
+  dialog.innerHTML = `<form id="saveWord">
+    <div class="row"><h3 id="word-title">${entry ? '编辑单词' : '添加单词'}</h3>${ib('cancelWord', 'x', '取消')}</div>
+    <input type="hidden" name="original" value="${esc(id)}">
+    <label>所属词库<select id="word-book" ${entry?.id ? 'disabled' : ''}>${books.map((k) => `<option value="${k}" ${selectedBook === k ? 'selected' : ''}>${labels[k]}</option>`).join('')}</select></label>
+    <label>英文单词<input id="term" placeholder="输入单词或选择匹配项" value="${esc(entry?.term)}" list="suggestions" maxlength="100" required autocomplete="off" autocapitalize="none" ${entry?.id ? 'readonly' : ''}></label>
+    <datalist id="suggestions"></datalist>
+    <label>中文释义<textarea id="meaning" data-auto="${esc(entry && data[entry.book][entry.index]?.[2].join('，'))}" placeholder="匹配词库后自动填写，也可手动编辑" maxlength="2000" required>${esc(entry?.meaning)}</textarea></label>
+    <small role="status">仅保存到本机错词本，不影响词库和检测答案。</small>
+    <button class="pill wide">${entry ? '保存修改' : '加入错词本'}</button></form>`
+  draw()
+  dialog.showModal()
+}
+function suggestWord() {
+  const bank = data[$<HTMLSelectElement>('#word-book').value]
+  const text = normalizeTerm($<HTMLInputElement>('#term').value)
+  const matches = text
+    ? bank.filter((w) => normalizeTerm(w[0]).startsWith(text))
+    : []
+  $('#suggestions').innerHTML = matches
+    .slice(0, 8)
+    .map((w) => `<option value="${esc(w[0])}">${esc(w[2][0])}</option>`)
+    .join('')
+  const exact = matches.find((w) => normalizeTerm(w[0]) === text)
+  const field = $<HTMLTextAreaElement>('#meaning')
+  if (!field.value || field.value === field.dataset.auto) {
+    field.value = field.dataset.auto = exact?.[2].join('，') || ''
+  }
+}
+function saveWord(original: string) {
+  const k = $<HTMLSelectElement>('#word-book').value
+  const term = $<HTMLInputElement>('#term').value.trim()
+  const meaning = $<HTMLTextAreaElement>('#meaning').value.trim()
+  const hint = $('#word-editor small')
+  if (!term || !meaning) {
+    hint.textContent = '请填写英文单词和中文释义。'
+    return
+  }
+  const duplicate = reviewList().some(
+    (x) =>
+      x.key !== original &&
+      x.book === k &&
+      normalizeTerm(x.term) === normalizeTerm(term),
+  )
+  if (duplicate) {
+    hint.textContent = '该词已收录，展开原词条即可编辑。'
+    return
+  }
+  const index = data[k].findIndex(
+    (w) => normalizeTerm(w[0]) === normalizeTerm(term),
+  )
+  const word = {
+    key: k + '.' + (index < 0 ? crypto.randomUUID() : index),
+    book: k,
+    index,
+    term,
+    meaning,
+    date: day(),
+  }
+  if (
+    !saveNotebook({
+      ...notebook,
+      manual: [word, ...notebook.manual.filter((x) => x.key !== original)],
+    })
+  ) {
+    hint.textContent = '无法保存，请检查浏览器存储空间。'
+    return
+  }
+  if (reviewBook) reviewBook = k
+  render()
+  say(original ? '已保存修改' : '已加入错词本')
+}
 function errorBook() {
-  const errors = mistakes(cloud.records, mastered)
-  const list = errors.filter((x) => !reviewBook || x.book === reviewBook)
-  return `${heading('错词本')}
+  const list = reviewList().filter((x) => !reviewBook || x.book === reviewBook)
+  return `<div class="row error-heading">${heading('错词本')}${ib('editWord', 'plus', '添加单词', 'add-word')}</div>
+    <dialog id="word-editor" aria-labelledby="word-title"></dialog>
     <div class="tabs">${['', ...books].map((k) => btn('reviewBook:' + k, k ? labels[k].replace('大学英语', '') : '全部', k === reviewBook ? 'picked' : '')).join('')}</div>
-    <p>${list.length ? '点开单词回顾释义，标记已掌握后移出。' : '这里还没有待复习的错词。'}</p>
+    <p>${list.length ? '展开单词查看释义，标记已掌握后移出。' : '点击右上角的 ＋ 添加单词，检测错词也会自动收录。'}</p>
     ${list
       .map((x) => {
-        const [term, , meanings, groups] = data[x.book][x.index]
-        return `<details class="mistake"><summary><b>${esc(term)}</b> ${parts(groups)}<small>${labels[x.book]} · ${x.date}</small></summary>
-        <p>${esc(meanings.join('，'))}</p>
-        <div class="row"><small class="wrap">上次错答　${esc(x.answer)}</small>
+        const groups = data[x.book][x.index]?.[3]
+        const source = !x.id
+          ? '手动添加'
+          : x.id === quiz?.id
+            ? '本次检测（未交卷）'
+            : '检测错词'
+        return `<details class="mistake"><summary><b>${esc(x.term)}</b> ${groups ? parts(groups) : ''}<small>${labels[x.book]} · ${source} · ${x.date}</small></summary>
+        <p class="wrap">${esc(x.meaning)}</p>
+        ${x.answer ? `<small class="wrap">上次错答　${esc(x.answer)}</small>` : ''}
+        <div class="row">${btn('editWord:' + x.key, icon('pencil') + '编辑', 'sub')}
         ${btn('master:' + x.key, icon('check') + '已掌握', 'pill')}</div></details>`
       })
       .join('')}`
@@ -800,14 +933,23 @@ async function action(a: string, v: string, form?: FormData) {
       reviewBook = v
       render(false)
       break
+    case 'editWord':
+      openWordEditor(v)
+      break
+    case 'cancelWord':
+      $<HTMLDialogElement>('#word-editor').close()
+      break
+    case 'saveWord':
+      saveWord(String(form!.get('original')))
+      break
     case 'master': {
-      const entry = mistakes(cloud.records, mastered).find((x) => x.key === v)
+      const entry = reviewList().find((x) => x.key === v)
       if (!entry) return
-      const updated = { ...mastered, [v]: entry.id }
-      try {
-        localStorage.setItem(key() + '-mastered', JSON.stringify(updated))
-        mastered = updated
-      } catch {
+      const manual = notebook.manual.filter((x) => x.key !== v)
+      const mastered = entry.id
+        ? { ...notebook.mastered, [v]: entry.id }
+        : notebook.mastered
+      if (!saveNotebook({ manual, mastered })) {
         say('无法保存掌握状态，请检查浏览器存储空间')
         return
       }
@@ -1092,6 +1234,7 @@ app.onsubmit = (e) => {
 }
 app.oninput = (e) => {
   const target = e.target as HTMLInputElement
+  if (target.id === 'term' || target.id === 'word-book') suggestWord()
   if (target.id === 'reflection') {
     try {
       localStorage.setItem(reflectionKey(), target.value)
