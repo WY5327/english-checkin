@@ -21,6 +21,7 @@ try {
       ),
     )
   }
+  await page.clock.setFixedTime(new Date('2026-12-15T15:59:00Z'))
   await page.goto(process.argv[2] || 'http://localhost:5188/english-checkin/')
   await page.waitForSelector('.feature')
   await shot('pc')
@@ -52,6 +53,42 @@ try {
   assert.match(await page.locator('.sense').first().textContent(), /^vt\.放弃/)
   assert.match(await page.locator('.sense').last().textContent(), /^n\.放任/)
   await shot('abandon')
+  await go('records')
+  assert.equal(await page.locator('.daily').count(), 1)
+  assert.match(
+    await page.locator('.daily').innerText(),
+    /第 2 词[\s\S]*abandon/,
+  )
+  await go('home')
+  await go('openBook:cet4')
+  await go('study:cet4')
+  await page.clock.setFixedTime(new Date('2026-12-15T16:01:00Z'))
+  await go('next')
+  await page.reload()
+  await go('records')
+  assert.equal(await page.locator('.daily').count(), 1)
+  assert.match(await page.locator('.daily').innerText(), /四级 · 第 2 词/)
+  await go('date:2026-12-15')
+  assert.equal(await page.locator('.daily').count(), 2)
+  assert.match(
+    await page.locator('[data-go="resume:cet4"]').innerText(),
+    /第 1 词/,
+  )
+  assert.equal(await page.locator('.summary b').last().innerText(), '0')
+  await shot('daily')
+  await go('resume:gk')
+  assert.equal(await page.locator('.front strong').innerText(), 'abandon')
+  await go('next')
+  await go('records')
+  assert.match(
+    await page.locator('[data-go="resume:gk"]').innerText(),
+    /第 3 词/,
+  )
+  await go('date:2026-12-15')
+  assert.match(
+    await page.locator('[data-go="resume:gk"]').innerText(),
+    /第 2 词/,
+  )
   await go('test')
   await page.fill('[name="lo"]', '1')
   await page.fill('[name="hi"]', '14')

@@ -125,13 +125,36 @@ let quiz: Attempt | null = null,
   detail: Attempt | null = null,
   busy = false
 const localLog = 'wordmark-checkins-v1'
+type Progress = { book: string; position: number; studied_on: string }
+const pendingKey = () => key() + '-pending-days'
+function pendingDays(): Progress[] {
+  return JSON.parse(localStorage.getItem(pendingKey()) || '[]')
+}
+function positionsOn(date: string): Record<string, number> {
+  if (!cloud.kind)
+    return JSON.parse(localStorage.getItem(key() + '-' + date) || '{}')
+  const positions: Record<string, number> = {}
+  for (const row of cloud.positions)
+    if (row.studied_on === date) positions[row.book] = row.position
+  return positions
+}
+function mergePositions(rows: Progress[]) {
+  for (const row of rows) {
+    const previous = cloud.positions.find(
+      (p) => p.book === row.book && p.studied_on === row.studied_on,
+    )
+    if (previous) previous.position = row.position
+    else cloud.positions.push(row)
+  }
+  cloud.positions.sort((a, b) => a.studied_on.localeCompare(b.studied_on))
+  for (const row of cloud.positions) pos[row.book] = row.position
+}
 function loadState() {
   if (!cloud.kind)
     cloud.records = JSON.parse(localStorage.getItem(localLog) || '[]')
   const local = JSON.parse(localStorage.getItem(key()) || '{}')
   pos = local.pos || {}
-  if (cloud.kind)
-    for (const row of cloud.positions) pos[row.book] = row.position
+  if (cloud.kind) mergePositions(learner() ? pendingDays() : [])
   if (books.includes(local.book)) book = local.book
   quiz = JSON.parse(sessionStorage.getItem(key() + '-draft') || 'null')
 }
@@ -142,27 +165,30 @@ function saveQuiz() {
 let syncTimer = 0
 function savePosition() {
   localStorage.setItem(key(), JSON.stringify({ book, pos }))
+  const today = day()
+  if (!cloud.kind) {
+    localStorage.setItem(
+      key() + '-' + today,
+      JSON.stringify({ ...positionsOn(today), [book]: at() }),
+    )
+    return
+  }
   if (!learner()) return
-  const pending = key() + '-pending'
-  localStorage.setItem(
-    pending,
-    JSON.stringify({
-      ...JSON.parse(localStorage.getItem(pending) || '{}'),
-      [book]: at(),
-    }),
+  const row = { book, position: at(), studied_on: today }
+  mergePositions([row])
+  const pending = pendingDays().filter(
+    (p) => p.book !== book || p.studied_on !== today,
   )
+  localStorage.setItem(pendingKey(), JSON.stringify([...pending, row]))
   clearTimeout(syncTimer)
-  syncTimer = window.setTimeout(() => syncPosition(pending), 500)
+  syncTimer = window.setTimeout(syncPosition, 500)
 }
-async function syncPosition(pending: string) {
+async function syncPosition() {
+  const pending = pendingKey()
   const row = localStorage.getItem(pending)
   if (!learner() || !row) return
   try {
-    const list = Object.entries(JSON.parse(row)).map(([book, position]) => ({
-      book,
-      position,
-    }))
-    await check(await db!.from('progress').upsert(list))
+    await check(await db!.from('progress').upsert(JSON.parse(row)))
     if (row === localStorage.getItem(pending)) localStorage.removeItem(pending)
   } catch {
     say('位置已保存在本机，联网后重试')
@@ -186,7 +212,7 @@ function weekStrip() {
     const date = offset(i - mon + week * 7)
     return btn(
       'date:' + date,
-      `<small>${d}</small><strong>${date.slice(-2)}</strong><i class="${set.has(date) ? 'dot' : ''}"></i>`,
+      `<small>${d}</small><strong>${date.slice(-2)}</strong><i class="${set.has(date) ? 'dot' : Object.keys(positionsOn(date)).length ? 'studied' : ''}"></i>`,
       date === selected ? 'picked' : '',
       date,
     )
@@ -298,7 +324,7 @@ function study() {
     .join('')
   return `<div class="row">${ib('library', 'arrow-left', '返回词库')}<b>${labels[book]}</b>${ib('library', 'list', '单词列表')}</div>
  <div class="flip" id="swipe">${btn('flip', `<span class="face front">${wave()}<strong>${esc(word)}</strong>${ipa ? '<span>/' + esc(ipa) + '/</span>' : ''}${parts(groups)}<small>轻触查看释义</small></span><span class="face back"><strong>${esc(word)}</strong><span class="definitions">${definitions}</span></span>`, 'card')}</div>
- <input type="range" aria-label="跳转到单词" id="range" min="1" max="${words().length}" value="${at() + 1}"><div class="row"><small>${at() + 1}</small><small>${words().length}</small></div>
+ <input type="range" aria-label="跳转到单词" id="range" min="1" max="${words().length}" value="${at() + 1}"><div class="row"><small>${at() + 1}</small>${reader() ? '' : '<small>已记录今日进度</small>'}<small>${words().length}</small></div>
  <div class="controls">${ib('prev', 'skip-back', '上一个')}${ib('flip', 'rotate-cw', '翻面', 'big')}${ib('next', 'skip-forward', '下一个')}</div>
  <div class="center">${btn('test', '去检测 ' + icon('move-right'), 'sub')}</div>`
 }
@@ -360,9 +386,23 @@ function report(q: Attempt) {
      : ''
  }`
 }
+function dailyProgress() {
+  const positions = positionsOn(selected)
+  const rows = books
+    .filter((k) => data[k][positions[k]])
+    .map((k) => {
+      const i = positions[k]
+      return btn(
+        'resume:' + k,
+        `${cover(books.indexOf(k))}<span><small>${labels[k]} · 第 ${i + 1} 词</small><b>${esc(data[k][i][0])}</b></span><span class="last">${selected === day() ? '继续背词' : '从这里复习'}</span>${icon('chevron-right')}`,
+        'bookrow daily',
+      )
+    })
+  return `<section class="progress"><div class="row"><h3>背词进度</h3><small>${selected}</small></div>${rows.join('') || '<p>这一天还没有背词记录。</p>'}</section>`
+}
 function records() {
   return `<div class="row"><h1>${reader() ? '打卡记录' : !cloud.kind ? '本机打卡' : '我的打卡'}</h1>${cloud.kind ? ib('refresh', 'refresh-cw', '刷新记录') : ''}</div>${calendar()}<div class="summary"><span><b>${streak()}</b> 连续天数</span><span><b>${dates().size}</b> 累计天数</span></div>
- <h3>${selected}</h3>${timeLine(cloud.records.filter((x) => dateOf(x) === selected))}
+ ${dailyProgress()}<h3>当天检测</h3>${timeLine(cloud.records.filter((x) => dateOf(x) === selected))}
  ${
    cloud.records.length
      ? `<h3 class="section">历史成绩</h3><div class="bars">${cloud.records
@@ -470,10 +510,15 @@ function respond(answer: string) {
 }
 async function refresh() {
   cloud = await readCloud()
+  mergePositions(learner() ? pendingDays() : [])
 }
 async function action(a: string, v: string, form?: FormData) {
   const n = Number(v)
   if (nav.some((x) => x[0] === a)) {
+    if (a === 'records' && page !== 'detail') {
+      selected = day()
+      week = 0
+    }
     if ((a === 'records' || a === 'home') && cloud.kind) await refresh()
     go(a)
     return
@@ -485,6 +530,10 @@ async function action(a: string, v: string, form?: FormData) {
       localStorage.setItem(key(), JSON.stringify({ book, pos }))
       if (a === 'openBook') go('library')
       else render(false)
+      break
+    case 'resume':
+      book = v
+      jump(positionsOn(selected)[book])
       break
     case 'study':
       book = v
@@ -498,6 +547,7 @@ async function action(a: string, v: string, form?: FormData) {
       results()
       break
     case 'flip':
+      if (!reader() && positionsOn(day())[book] !== at()) savePosition()
       $('.card').classList.toggle('turned')
       break
     case 'prev':
@@ -762,7 +812,7 @@ document.onkeydown = (e) => {
     run('advance')
   }
 }
-window.addEventListener('online', () => syncPosition(key() + '-pending'))
+window.addEventListener('online', syncPosition)
 async function init() {
   app.innerHTML = '<div class="loading">Wordmark</div>'
   try {
@@ -782,11 +832,7 @@ async function init() {
       say('云端连接失败，当前为访客模式')
     }
   loadState()
-  if (learner()) {
-    const pending = key() + '-pending'
-    Object.assign(pos, JSON.parse(localStorage.getItem(pending) || '{}'))
-    syncPosition(pending)
-  }
+  if (learner()) syncPosition()
   render()
 }
 init()

@@ -6,7 +6,10 @@ create table public.members (
 insert into public.members select id,split_part(email,'@',1) from auth.users
 where email in ('learner@wordmark.example.com','reader@wordmark.example.com') and email_confirmed_at is not null;
 do $$ begin if (select count(*) from public.members)<>2 then raise exception 'Provision both confirmed accounts first'; end if; end $$;
-create table public.progress (book text primary key check(book in ('gk','cet4','cet6')), position integer not null check(position>=0));
+create table public.progress (
+ book text not null check(book in ('gk','cet4','cet6')), position integer not null check(position>=0),
+ studied_on date not null, primary key (book,studied_on)
+);
 create table public.checkins (
  id uuid primary key, created_at timestamptz not null default now(), book text not null check(book in ('gk','cet4','cet6')),
  lo integer not null, hi integer not null, items jsonb not null check(jsonb_array_length(items)=20),

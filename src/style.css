@@ -379,6 +379,23 @@ aside .circle svg {
 .dot {
   background: currentColor;
 }
+.week .studied {
+  outline: 1px solid currentColor;
+}
+.progress {
+  margin-bottom: 28px;
+}
+.daily .cover {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+}
+.daily b {
+  overflow-wrap: anywhere;
+}
+.daily .last {
+  flex-shrink: 0;
+}
 .summary {
   display: flex;
   justify-content: space-around;
