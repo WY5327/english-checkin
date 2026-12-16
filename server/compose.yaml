@@ -1,0 +1,24 @@
+services:
+  api:
+    build: .
+    env_file: .env
+    volumes:
+      - ai_data:/var/lib/wordmark-ai
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+  https:
+    image: caddy:2.11-alpine
+    environment:
+      WORDMARK_AI_HOST: ${WORDMARK_AI_HOST:?Set the public IP or hostname in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    restart: unless-stopped
+
+volumes:
+  ai_data:
+  certificates:

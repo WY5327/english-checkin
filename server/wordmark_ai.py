@@ -124,6 +124,11 @@ def application(environ, start_response):
         start_response(status, headers + [("Content-Length", str(len(data)))])
         return [data]
 
+    key = os.getenv("DEEPSEEK_API_KEY")
+    if environ.get("PATH_INFO") == "/healthz" and environ.get("REQUEST_METHOD") == "GET":
+        if key and DAILY_LIMIT > 0:
+            return respond("200 OK", {"ready": True})
+        return respond("503 Service Unavailable", {"ready": False})
     if environ.get("PATH_INFO") != "/chat":
         return respond("404 Not Found")
     if not allowed:
@@ -136,7 +141,6 @@ def application(environ, start_response):
         messages = read_conversation(environ)
     except (ValueError, UnicodeError):
         return respond("400 Bad Request", {"error": "invalid_request"})
-    key = os.getenv("DEEPSEEK_API_KEY")
     if not key or DAILY_LIMIT <= 0:
         return respond("503 Service Unavailable", {"error": "not_configured"})
     if not SLOTS.acquire(blocking=False):

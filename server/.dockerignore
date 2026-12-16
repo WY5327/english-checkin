@@ -1,0 +1,5 @@
+*
+!Dockerfile
+!requirements.txt
+!wordmark_ai.py
+!text-only.patch.yml

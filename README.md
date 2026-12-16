@@ -33,3 +33,19 @@ gunicorn --chdir server --bind 127.0.0.1:8791 --threads 4 --timeout 65 wordmark_
 
 本地可执行 `python -B tests/harness_smoke.py`。烟雾测试启动真实 Harness SDK 并调用本地模拟模型，无需使用正式密钥。
 
+### Linux 云服务器部署
+
+以下配置适用于带公网 IPv4 的 Ubuntu 云主机，例如 [Oracle Cloud Always Free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)。需要 Docker Engine 和 Docker Compose。只对公网开放 Web 端口 TCP 80 和 443，SSH 规则限管理端地址。服务器上的 Python 容器通过内部网络被 Caddy 转发。
+
+在服务器克隆仓库，进入 `server`，创建仅部署用户可读写的 `.env`，填入下列变量。
+
+```dotenv
+WORDMARK_AI_HOST=你的公网IPv4地址
+DEEPSEEK_API_KEY=在服务器上填入真实密钥
+WORDMARK_AI_DAILY_LIMIT=50
+```
+
+执行 `docker compose config --quiet` 和 `docker compose up -d --build`。Caddy 会通过 [Let's Encrypt](https://letsencrypt.org/2026/01/15/6day-and-ip-general-availability) 申请并续签公网证书。容器会随 Docker 重启，用量和证书保存在 Docker 卷中。更新代码后用同一条 `up` 命令重新构建。保留由 Compose 创建的数据卷，以延续当天的调用计数。
+
+从公网访问 `https://你的公网IPv4地址/healthz`，查看服务是否已配置。再用允许的 Origin 发一次真实聊天请求，确认 DeepSeek 能回复，随后把 `https://你的公网IPv4地址/chat` 配置为页面的 `WORDMARK_AI_URL`。
+

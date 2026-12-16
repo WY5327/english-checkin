@@ -1,0 +1,19 @@
+{$WORDMARK_AI_HOST} {
+	tls {
+		issuer acme https://acme-v02.api.letsencrypt.org/directory {
+			profile shortlived
+		}
+	}
+
+	@ai path /chat /healthz
+	handle @ai {
+		request_body {
+			max_size 96000
+		}
+		reverse_proxy api:8791
+	}
+
+	handle {
+		respond 404
+	}
+}
