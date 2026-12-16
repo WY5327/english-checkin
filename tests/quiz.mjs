@@ -4,6 +4,17 @@ import fs from 'node:fs'
 import { makeQuiz, score, count, day, matches } from '../src/quiz.ts'
 for (const k of ['gk', 'cet4', 'cet6']) {
   const w = JSON.parse(fs.readFileSync('public/' + k + '.json'))
+  test(k + ' 每个词都有词性，分组覆盖全部义项', () => {
+    for (const [word, , senses, groups] of w) {
+      assert(Object.keys(groups).some(Boolean), word)
+      const indexes = Object.values(groups).flat()
+      assert.deepEqual(
+        [...new Set(indexes)].sort((a, b) => a - b),
+        Object.keys(senses).map(Number),
+        word,
+      )
+    }
+  })
   test(k + ' 题目数量、边界、去重及干扰项', () => {
     assert.equal(w.length, new Set(w.map((x) => x[0].toLowerCase())).size)
     for (const [lo, hi] of [

@@ -222,7 +222,7 @@ function bookList() {
   return books
     .map((k, i) =>
       btn(
-        'study:' + k,
+        'openBook:' + k,
         `${cover(i)}<span><b>${labels[k]}</b><small>${titles[k]}　${data[k].length.toLocaleString()} 词</small></span><span class="last">第 ${(pos[k] || 0) + 1} 词</span>${icon('chevron-right')}`,
         'bookrow',
       ),
@@ -230,7 +230,7 @@ function bookList() {
     .join('')
 }
 function home() {
-  const [w, p] = words()[at()]
+  const [w, p, , groups] = words()[at()]
   const date = new Date(day()).toLocaleDateString('zh-CN', {
     month: 'long',
     day: 'numeric',
@@ -243,8 +243,8 @@ function home() {
      ? records()
      : `<div class="stack"><div class="feature" id="swipe">${wave()}
  <div class="row"><b>${icon('book-open')} ${labels[book]}</b><span>${at() + 1} / ${words().length}</span></div>
- <h2>${esc(w)}</h2><div class="ipa">${p ? '/' + esc(p) + '/' : ''}</div>
- <div class="row">${btn('study:' + book, (at() ? '继续背词' : '开始背词') + icon('arrow-right'), 'pill white')}<div class="dots">${books.map((k) => btn('switch:' + k, '', k === book ? 'active' : '', labels[k])).join('')}</div></div>
+ <h2>${esc(w)}</h2><div class="ipa">${p ? '/' + esc(p) + '/' : ''} ${parts(groups)}</div>
+ <div class="row">${btn('openBook:' + book, '进入词库' + icon('arrow-right'), 'pill white')}<div class="dots">${books.map((k) => btn('switch:' + k, '', k === book ? 'active' : '', labels[k])).join('')}</div></div>
  </div></div>
  <div class="row section"><h3>我的词库</h3>${btn('library', '全部词库 ' + icon('arrow-up-right'), 'sub')}</div>${bookList()}`
  }
@@ -281,10 +281,23 @@ function results() {
       (hits.length > limit ? btn('more', '显示更多', 'pill') : '') ||
     '<p>没有匹配的单词</p>'
 }
+function parts(groups: Word[3]) {
+  return (
+    '<span class="parts">' +
+    Object.keys(groups).filter(Boolean).map(esc).join(' · ') +
+    '</span>'
+  )
+}
 function study() {
-  const [word, ipa, meanings] = words()[at()]
+  const [word, ipa, meanings, groups] = words()[at()]
+  const definitions = Object.entries(groups)
+    .map(
+      ([part, indices]) =>
+        `<span class="sense"><b>${esc(part || '其他')}</b><span>${esc(indices.map((i) => meanings[i]).join('，'))}</span></span>`,
+    )
+    .join('')
   return `<div class="row">${ib('library', 'arrow-left', '返回词库')}<b>${labels[book]}</b>${ib('library', 'list', '单词列表')}</div>
- <div class="flip" id="swipe">${btn('flip', `<span class="face front">${wave()}<strong>${esc(word)}</strong><span>${ipa ? '/' + esc(ipa) + '/' : ''}</span><small>轻触查看释义</small></span><span class="face back"><strong>${esc(word)}</strong>${esc(meanings.join('，'))}</span>`, 'card')}</div>
+ <div class="flip" id="swipe">${btn('flip', `<span class="face front">${wave()}<strong>${esc(word)}</strong>${ipa ? '<span>/' + esc(ipa) + '/</span>' : ''}${parts(groups)}<small>轻触查看释义</small></span><span class="face back"><strong>${esc(word)}</strong><span class="definitions">${definitions}</span></span>`, 'card')}</div>
  <input type="range" aria-label="跳转到单词" id="range" min="1" max="${words().length}" value="${at() + 1}"><div class="row"><small>${at() + 1}</small><small>${words().length}</small></div>
  <div class="controls">${ib('prev', 'skip-back', '上一个')}${ib('flip', 'rotate-cw', '翻面', 'big')}${ib('next', 'skip-forward', '下一个')}</div>
  <div class="center">${btn('test', '去检测 ' + icon('move-right'), 'sub')}</div>`
@@ -466,10 +479,12 @@ async function action(a: string, v: string, form?: FormData) {
     return
   }
   switch (a) {
+    case 'openBook':
     case 'switch':
       book = v
       localStorage.setItem(key(), JSON.stringify({ book, pos }))
-      render(false)
+      if (a === 'openBook') go('library')
+      else render(false)
       break
     case 'study':
       book = v
@@ -753,7 +768,7 @@ async function init() {
   try {
     await Promise.all(
       books.map(async (k) => {
-        data[k] = await (await fetch('./' + k + '.json')).json()
+        data[k] = await (await fetch('./' + k + '.json?v=2')).json()
       }),
     )
   } catch {

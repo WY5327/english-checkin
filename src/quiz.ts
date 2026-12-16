@@ -1,4 +1,4 @@
-export type Word = [string, string, string[]]
+export type Word = [string, string, string[], Record<string, number[]>]
 export type Question = {
   index: number
   choices: number[]

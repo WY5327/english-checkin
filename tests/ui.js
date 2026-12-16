@@ -26,13 +26,32 @@ try {
   await shot('pc')
   await page.setViewportSize({ width: 390, height: 844 })
   await shot('phone')
+  for (const [key, title] of [
+    ['cet4', 'CET-4'],
+    ['cet6', 'CET-6'],
+    ['gk', 'Gaokao'],
+  ]) {
+    await go('openBook:' + key)
+    assert.equal(await page.locator('.album h2').innerText(), title)
+    await page.locator('.tabs .picked[data-go="switch:' + key + '"]').waitFor()
+    await page.locator('#list .line').first().waitFor()
+    await shot('library-' + key)
+    if (key !== 'gk') await go('home')
+  }
   await go('study:gk')
+  assert.match(await page.locator('.front .parts').innerText(), /vi\. · vt\./)
+  await shot('word')
   await go('flip')
   await shot('flip')
   await go('next')
   await go('library')
+  assert.match(await page.locator('.album button').innerText(), /第 2 词/)
   await page.fill('#search', 'abandon')
   await page.locator('.line').first().click()
+  await go('flip')
+  assert.match(await page.locator('.sense').first().textContent(), /^vt\.放弃/)
+  assert.match(await page.locator('.sense').last().textContent(), /^n\.放任/)
+  await shot('abandon')
   await go('test')
   await page.fill('[name="lo"]', '1')
   await page.fill('[name="hi"]', '14')

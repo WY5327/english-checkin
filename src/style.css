@@ -552,7 +552,6 @@ label input {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
   gap: 14px;
   padding: 22px;
   backface-visibility: hidden;
@@ -567,9 +566,43 @@ label input {
 }
 .front small {
   color: #ddd;
-  position: absolute;
-  bottom: 27px;
   font-size: 12px;
+  margin-top: auto;
+}
+.parts {
+  font: italic 16px/1.5 Manrope, sans-serif;
+  color: #d6d7da;
+}
+.ipa .parts {
+  font-size: 14px;
+  margin-left: 8px;
+}
+.face strong {
+  margin-top: auto;
+}
+.front {
+  padding-top: 54px;
+}
+.definitions {
+  width: min(100%, 420px);
+  margin-bottom: auto;
+  text-align: left;
+}
+.sense {
+  display: grid;
+  grid-template-columns: 4em 1fr;
+  gap: 8px;
+  font-size: 16px;
+  padding: 10px 0;
+  line-height: 1.65;
+}
+.sense + .sense {
+  border-top: 1px solid #dedfe1;
+}
+.sense b {
+  text-align: right;
+  font-style: italic;
+  color: #585c64;
 }
 .back {
   transform: rotateY(180deg);
