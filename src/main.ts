@@ -4,7 +4,7 @@ import './personal.css'
 import './assistant.css'
 import './textbook.css'
 import { lessons } from './textbook'
-import { askAI, assistantPage, clearAI, updateAIDraft } from './assistant'
+import { askAI, assistantChat, clearAI, updateAIDraft } from './assistant'
 import { avatarFrom, dailyStats, mistakes } from './personal'
 import {
   createIcons,
@@ -799,6 +799,17 @@ function account() {
   return `${cloud.kind ? `<h2>${learner() ? '学习者' : '陪伴者'}</h2>${btn('logout', icon('log-out') + '退出登录', 'pill')}` : db ? `<form id="login"><label>用户名<input required name="user" autocomplete="username"></label><label>密码<input required type="password" name="password" autocomplete="current-password"></label><button class="pill wide">登录</button><p>仅限已开通的学习者和陪伴者。</p></form>` : '<h3>访客模式</h3><p>云端账号尚未开通。学习位置与本机打卡仅保存在当前浏览器，不能跨设备查看。</p>'}
  <p class="section">Wordmark　·　<a href="./ECDICT-LICENSE.txt">ECDICT 词库授权</a></p>`
 }
+const chatMarkup = () => assistantChat(esc, avatar())
+function refreshChat(animateLatest = false) {
+  for (const panel of app.querySelectorAll('.assistant-panel'))
+    panel.outerHTML = chatMarkup()
+  draw()
+  for (const log of app.querySelectorAll('.chat-log')) {
+    if (animateLatest)
+      log.lastElementChild?.querySelector('.chat-bubble')?.classList.add('chat-bubble-enter')
+    log.scrollTop = log.scrollHeight
+  }
+}
 function render(scroll = true) {
   const pages: Record<string, () => string> = {
     home,
@@ -809,7 +820,7 @@ function render(scroll = true) {
     records,
     detail: info,
     me,
-    assistant: () => assistantPage(heading('AI 助手'), esc, avatar()),
+    assistant: () => heading('AI 助手') + chatMarkup(),
     errors: errorBook,
   }
   const active =
@@ -831,7 +842,19 @@ function render(scroll = true) {
     )
     .join('')
   app.innerHTML = `<div class="layout"><nav><span class="brand"><img src="./mark.svg" alt="">Wordmark</span><div>${navHtml}</div></nav>
-  <main class="${page}">${pages[page]()}</main></div>`
+  <main class="${page}">${pages[page]()}</main></div>
+  <button type="button" class="pill ai-launcher" data-go="openAI"
+    aria-haspopup="dialog" aria-controls="ai-dialog" aria-label="打开 AI 聊天小窗"
+    title="打开 AI 聊天小窗">${icon('message-circle')}</button>
+  <dialog id="ai-dialog" aria-labelledby="ai-dialog-title">
+    <header class="row ai-dialog-header"><h3 id="ai-dialog-title">学长的AI</h3>${ib('closeAI', 'x', '关闭 AI 聊天小窗')}</header>
+    <div class="ai-popup-content"></div>
+  </dialog>`
+  $<HTMLDialogElement>('#ai-dialog').onclose = () => {
+    $('.ai-popup-content').replaceChildren()
+    if (page === 'assistant') refreshChat()
+    $('.ai-launcher').focus({ preventScroll: true })
+  }
   if (page === 'library') results()
   draw()
   if (page === 'me') {
@@ -956,10 +979,21 @@ async function action(a: string, v: string, form?: FormData) {
     return
   }
   switch (a) {
+    case 'openAI': {
+      $('.ai-popup-content').innerHTML = chatMarkup()
+      $<HTMLDialogElement>('#ai-dialog').showModal()
+      draw()
+      const log = $('#ai-dialog .chat-log')
+      log.scrollTop = log.scrollHeight
+      break
+    }
+    case 'closeAI':
+      $<HTMLDialogElement>('#ai-dialog').close()
+      break
     case 'clearAI':
       clearAI()
-      render(false)
-      $('#ai-prompt').focus()
+      refreshChat()
+      $(`${$('#ai-dialog[open]') ? '#ai-dialog' : 'main.assistant'} .chat-input textarea`).focus()
       break
     case 'edit':
       $<HTMLDialogElement>('#editor').showModal()
@@ -1304,21 +1338,16 @@ app.onclick = (e) => {
 app.onsubmit = (e) => {
   e.preventDefault()
   const form = e.target as HTMLFormElement
-  if (form.id === 'askAI') {
+  if (form.matches('.ask-ai')) {
     const prompt = String(new FormData(form).get('prompt') || '').trim()
-    void askAI(prompt, () => {
-      if (page !== 'assistant') return
-      render(false)
-      const log = $('.chat-log')
-      log.scrollTop = log.scrollHeight
-    })
+    void askAI(prompt, refreshChat)
     return
   }
   run(form.id, '', new FormData(form))
 }
 app.oninput = (e) => {
   const target = e.target as HTMLInputElement
-  if (target.id === 'ai-prompt') updateAIDraft(target.value)
+  if (target.closest('.ask-ai')) updateAIDraft(target.value)
   if (target.id === 'term' || target.id === 'word-book') suggestWord()
   if (target.id === 'reflection') {
     try {
@@ -1363,6 +1392,7 @@ app.onchange = async (e) => {
 }
 document.onkeydown = (e) => {
   if (
+    $('#ai-dialog[open]') ||
     e.target instanceof HTMLInputElement ||
     e.target instanceof HTMLTextAreaElement ||
     e.repeat

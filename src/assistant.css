@@ -60,6 +60,29 @@
   background: #a71754;
   color: #fff;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .chat-bubble-enter {
+    transform-origin: top left;
+    animation: chat-bubble-in 240ms ease-out both;
+  }
+  .chat-message.user .chat-bubble-enter {
+    transform-origin: top right;
+  }
+  @keyframes chat-bubble-in {
+    from {
+      opacity: 0;
+      transform: translateY(7px) scale(.9);
+    }
+    75% {
+      opacity: 1;
+      transform: scale(1.025);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
 .chat-avatar {
   display: grid;
   flex: 0 0 36px;
@@ -83,7 +106,7 @@
 .chat-status:empty {
   display: none;
 }
-#askAI {
+.ask-ai {
   padding: 10px 13px 12px;
   background: #f9bed7;
 }
@@ -100,14 +123,14 @@
   border: 1px solid #a7175440;
 }
 .chat-input textarea::placeholder,
-#askAI .sub {
+.ask-ai .sub {
   color: #73334e;
 }
-#askAI button:disabled {
+.ask-ai button:disabled {
   cursor: default;
   opacity: 0.55;
 }
-#askAI .sub {
+.ask-ai .sub {
   min-height: 44px;
   padding: 0 8px;
   border-radius: 12px;
@@ -121,5 +144,77 @@
   }
   .chat-log {
     padding: 12px;
+  }
+}
+
+.ai-launcher {
+  position: fixed;
+  right: max(22px, env(safe-area-inset-right));
+  bottom: max(22px, env(safe-area-inset-bottom));
+  z-index: 6;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+}
+#ai-dialog {
+  position: fixed;
+  inset: auto max(14px, env(safe-area-inset-right)) max(82px, env(safe-area-inset-bottom)) auto;
+  width: min(410px, calc(100% - 28px));
+  height: min(490px, calc(100dvh - 110px));
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #a7175440;
+  border-radius: 24px;
+  background: #ffe4ef;
+  color: #45132b;
+  box-shadow: 0 16px 46px #45132b44;
+}
+#ai-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  animation: open .2s ease-out;
+}
+#ai-dialog::backdrop {
+  background: #34152026;
+}
+.ai-dialog-header {
+  padding: 6px 10px 6px 16px;
+}
+.ai-popup-content,
+.ai-popup-content .assistant-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.ai-popup-content .assistant-panel {
+  border: 0;
+  border-radius: 0;
+}
+.ai-popup-content .chat-log {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  padding: 12px;
+}
+.ai-popup-content .chat-log > * {
+  flex-shrink: 0;
+}
+.ai-popup-content textarea {
+  height: 62px;
+  min-height: 62px;
+  resize: none;
+}
+@media (max-width: 680px) {
+  .ai-launcher,
+  #ai-dialog {
+    right: max(16px, env(safe-area-inset-right));
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+  #ai-dialog {
+    width: min(410px, calc(100% - 32px));
+    height: min(490px, calc(100dvh - 108px - env(safe-area-inset-bottom)));
   }
 }

@@ -6,12 +6,11 @@ let draft = ''
 let pending: AbortController | null = null
 let error = ''
 
-export function assistantPage(
-  heading: string,
+export function assistantChat(
   escape: (value: string) => string,
   avatar: string,
 ) {
-  return heading + `
+  return `
   <section class="assistant-panel" aria-label="聊天">
     <div class="chat-log" role="log" aria-label="对话">
       ${messages.length
@@ -21,14 +20,14 @@ export function assistantPage(
             <span class="chat-avatar" role="img" aria-label="我的头像">${avatar}</span>
           </div>`
           : `<div class="chat-message assistant">
-            <small>学长</small>
+            <small>学长的AI</small>
             <div class="chat-bubble wrap">${escape(content)}</div>
           </div>`).join('')
         : '<p>可以用中文或英文提问。</p>'}
     </div>
     <div class="chat-status" role="status">${pending ? '正在回复…' : error || (!endpoint ? 'AI 服务尚未连接。' : '')}</div>
-    <form id="askAI">
-      <label class="chat-input"><textarea id="ai-prompt" aria-label="输入消息" name="prompt" rows="3" required maxlength="2000" placeholder="输入消息" ${!endpoint || pending ? 'disabled' : ''}>${escape(draft)}</textarea></label>
+    <form class="ask-ai">
+      <label class="chat-input"><textarea aria-label="输入消息" name="prompt" rows="3" required maxlength="2000" placeholder="输入消息" ${!endpoint || pending ? 'disabled' : ''}>${escape(draft)}</textarea></label>
       <div class="row">
         <button type="button" class="sub" data-go="clearAI" ${messages.length || pending || draft ? '' : 'disabled'}>新对话</button>
         <button class="pill" ${!endpoint || pending ? 'disabled' : ''}>发送</button>
@@ -49,7 +48,7 @@ export function clearAI() {
   error = ''
 }
 
-export async function askAI(prompt: string, repaint: (scrollToReply: boolean) => void) {
+export async function askAI(prompt: string, repaint: (animateLatest: boolean) => void) {
   if (!endpoint || !prompt || pending) return
   const controller = new AbortController()
   const message: Message = { role: 'user', content: prompt }
@@ -58,6 +57,7 @@ export async function askAI(prompt: string, repaint: (scrollToReply: boolean) =>
   messages.push(message)
   draft = ''
   let failure = '消息发送失败，可以重试。'
+  let receivedReply = false
   const timeout = window.setTimeout(() => controller.abort(), 60000)
   repaint(true)
   try {
@@ -75,6 +75,7 @@ export async function askAI(prompt: string, repaint: (scrollToReply: boolean) =>
     if (typeof data.reply !== 'string' || !data.reply.trim()) throw new Error()
     if (pending !== controller) return
     messages.push({ role: 'assistant', content: data.reply.trim() })
+    receivedReply = true
   } catch {
     if (pending !== controller) return
     messages.pop()
@@ -84,7 +85,7 @@ export async function askAI(prompt: string, repaint: (scrollToReply: boolean) =>
     window.clearTimeout(timeout)
     if (pending === controller) {
       pending = null
-      repaint(true)
+      repaint(receivedReply)
     }
   }
 }
