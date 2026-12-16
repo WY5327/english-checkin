@@ -77,11 +77,11 @@ try {
   assert.equal(await page.inputValue('#reflection'), '复习 <b>abandon</b>')
   await page.fill('#reflection', '修改后')
   await go('back')
-  assert.equal(await page.locator('header h1').innerText(), '小满')
+  assert.equal(await page.locator('header h1').innerText(), 'Today')
   assert.equal(await page.locator('nav .avatar').count(), 0)
-  assert.equal(await page.locator('.home-title .avatar').count(), 1)
+  assert.equal(await page.locator('.home-title .avatar').count(), 0)
   await page.reload()
-  await go('me')
+  await page.locator('.home-actions .avatar').click()
   assert.equal(await page.inputValue('#reflection'), '修改后')
   assert.equal(await page.locator('.identity b').innerText(), '小满')
   await go('back')
@@ -365,6 +365,12 @@ try {
   for (const width of [320, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 860 })
     await shot('screen' + width)
+    const palette = await themeButton.boundingBox()
+    const photo = await page.locator('.home-actions .avatar').boundingBox()
+    assert(photo.x >= palette.x + palette.width)
+    assert.equal(photo.width, palette.width)
+    assert.equal(photo.height, palette.height)
+    assert.equal(photo.y, palette.y)
   }
   console.log('full UI pass')
 } finally {

@@ -286,9 +286,10 @@ function home() {
     weekday: 'long',
     timeZone: 'UTC',
   })
-  return `<header class="row"><div class="home-title">${trail.length ? backButton() : ''}${profile.photo ? avatar() : ''}<div><small>${date}</small><h1>${esc(profile.name) || 'Today'}</h1></div></div>
+  return `<header class="row"><div class="home-title">${trail.length ? backButton() : ''}<div><small>${date}</small><h1>Today</h1></div></div>
     <div class="home-actions">
       <button type="button" class="circle" data-go="palette" aria-label="切换页面主题" aria-haspopup="dialog" aria-controls="palette">${icon('palette')}</button>
+      ${btn('me', avatar(), 'circle', '查看个人资料')}
     </div>
   </header>
   ${palette()}
