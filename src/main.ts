@@ -1,4 +1,5 @@
 import './style.css'
+import './cherry.css'
 import {
   createIcons,
   ScanLine,
@@ -289,6 +290,7 @@ function applyTheme(index: number) {
   root.style.setProperty('--canvas', canvas)
   root.style.setProperty('--ink', ink)
   root.classList.toggle('tinted', canvas !== '#ffffff')
+  root.classList.toggle('cherry', activeTheme === 4)
   $('meta[name="theme-color"]').setAttribute('content', canvas)
   document.querySelectorAll('[data-go^="theme:"]').forEach((el) => {
     el.setAttribute(

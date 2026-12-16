@@ -38,6 +38,11 @@ try {
   const homeCount = (key) =>
     page.locator('[data-go="openBook:' + key + '"] small').innerText()
   assert.equal(await homeCount('gk'), '已背 0 / 3671 词')
+  const wallpaper = () =>
+    page.evaluate(
+      () => getComputedStyle(document.body, '::before').backgroundImage,
+    )
+  assert.match(await wallpaper(), /cherry.*\.jpg/)
   await shot('pc')
   await page.setViewportSize({ width: 390, height: 844 })
   await shot('phone')
@@ -102,6 +107,7 @@ try {
   assert.match(await homeCount('cet6'), /^已背 0 /)
   await go('palette')
   await go('theme:1')
+  assert.equal(await wallpaper(), 'none')
   await page.reload()
   await go('openBook:gk')
   assert.equal(
@@ -134,6 +140,7 @@ try {
   )
   await go('palette')
   await go('theme:4')
+  assert.match(await wallpaper(), /cherry.*\.jpg/)
   await go('openBook:gk')
   await go('study:gk')
   assert.match(await page.locator('.front .parts').innerText(), /vi\. · vt\./)

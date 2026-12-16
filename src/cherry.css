@@ -1,0 +1,258 @@
+/* Keep the wallpaper stationary behind the floating controls. */
+:root.cherry {
+  --grey: #73334e;
+  --glass: linear-gradient(135deg, #fffafcd9, #fff1f678 65%, #fff8fbc2);
+  --rim:
+    inset 0 1.5px 1px #fff, inset 1px 0 1px #ffffffa1,
+    inset -1px -1px 1px #fffc, inset 0 -4px 10px #fff5, 0 6px 18px #7d12391a;
+  color: #45132b;
+}
+.cherry body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(#ffeaf3d1 12%, #ffeaf374 35%, #ffebf20a 75%),
+    url('./cherry.jpg') center 78% / cover;
+}
+.cherry nav {
+  background: transparent;
+  border: 0;
+}
+.cherry
+  :is(
+    nav > div,
+    .home-actions .circle,
+    .back-button,
+    .tabs,
+    .controls .circle,
+    .shelf .bookrow,
+    .feature
+  ) {
+  background: var(--glass);
+  box-shadow: var(--rim);
+  -webkit-backdrop-filter: blur(17px) saturate(125%);
+  backdrop-filter: blur(17px) saturate(125%);
+}
+.cherry nav > div {
+  padding: 6px;
+  border-radius: 40px;
+  gap: 2px;
+}
+.cherry nav button {
+  flex: 1;
+  white-space: nowrap;
+}
+.cherry :is(.pill, nav .active, .tabs .picked) {
+  background: linear-gradient(155deg, #cb336c, #a71754);
+  color: white;
+  box-shadow:
+    inset 0 1px 2px #ffffff75,
+    0 4px 12px #a81b5033;
+}
+.cherry .stack {
+  margin: 20px 0 24px;
+}
+.cherry .stack::before,
+.cherry .stack::after {
+  display: none;
+}
+.cherry .feature {
+  --glass: linear-gradient(
+    118deg,
+    #fffdfddd,
+    #ffeff678 60%,
+    #fffafd40 80%,
+    #fffb
+  );
+  color: inherit;
+  border-radius: 30px;
+}
+.cherry .feature :is(.ipa, .parts, .row:first-of-type) {
+  color: var(--grey);
+}
+.cherry .feature .wave {
+  stroke: #c9326c;
+  opacity: 0.14;
+}
+.cherry .dots button::after {
+  background: #b5265850;
+}
+.cherry .dots .active::after {
+  background: var(--ink);
+}
+.cherry .shelf {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(8px, 2vw, 16px);
+}
+.cherry .shelf h3 {
+  display: none;
+}
+.cherry .shelf .bookrow {
+  flex-direction: column;
+  text-align: center;
+  gap: 9px;
+  border: 0;
+  border-radius: 22px;
+  padding: 16px 2px;
+}
+.cherry .shelf :is(.last, .bookrow > svg:last-child) {
+  display: none;
+}
+.cherry .cover {
+  background: linear-gradient(145deg, #ff7da2, #cb1d57);
+}
+.cherry .c1 {
+  background: linear-gradient(145deg, #c688c8, #803f8d);
+  stroke: white;
+}
+.cherry .c2 {
+  background: linear-gradient(145deg, #fa7993, #852752);
+}
+.cherry main:not(.home) {
+  background: #fff5f9f2;
+  border-radius: 32px;
+  padding-block: 32px;
+  margin-bottom: 32px;
+}
+.cherry .option:not(.picked) {
+  background: var(--paper);
+}
+@media (hover: hover) {
+  .cherry .shelf .bookrow:hover {
+    transform: translateY(-3px);
+  }
+}
+@media (min-width: 681px) and (aspect-ratio > 1/1) {
+  .cherry body::before {
+    background:
+      linear-gradient(90deg, #ffdae86b, #ffdae8 50%),
+      url('./cherry.jpg') left top / 110% auto;
+  }
+  .cherry body::after {
+    content: '';
+    position: fixed;
+    inset: 0 0 0 34%;
+    z-index: -1;
+    background: url('./cherry.jpg') center 93% / cover;
+    -webkit-mask-image: linear-gradient(90deg, transparent, black 48%);
+    mask-image: linear-gradient(90deg, transparent, black 48%);
+    opacity: 0.79;
+  }
+  .cherry .home {
+    margin: 0;
+    width: clamp(440px, 54%, 630px);
+    padding-top: clamp(10px, 3vh, 52px);
+  }
+  .cherry .desk {
+    display: block;
+    margin-top: 24px;
+  }
+  .cherry .shelf h3 {
+    display: block;
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .cherry .feature {
+    padding: 28px 32px;
+  }
+  .cherry .feature h2 {
+    margin-top: 34px;
+  }
+  .cherry .ipa {
+    margin-bottom: 30px;
+  }
+}
+@media (min-width: 681px) and (max-aspect-ratio: 1/1) {
+  .cherry .home {
+    max-width: 720px;
+    padding-top: 12px;
+  }
+  .cherry .desk {
+    display: block;
+  }
+}
+@media (max-width: 680px) {
+  .cherry nav {
+    padding: 0 18px calc(14px + env(safe-area-inset-bottom));
+    box-shadow: none;
+    pointer-events: none;
+  }
+  .cherry nav > div {
+    pointer-events: auto;
+  }
+  .cherry nav button {
+    padding-inline: 0;
+  }
+  .cherry main:not(.home) {
+    margin: 12px 10px calc(94px + env(safe-area-inset-bottom));
+    padding: 20px 12px;
+    border-radius: 26px;
+  }
+  .cherry .home {
+    padding: max(20px, env(safe-area-inset-top)) 16px
+      calc(100px + env(safe-area-inset-bottom));
+  }
+  .cherry .stack {
+    margin-bottom: 16px;
+  }
+  .cherry .feature {
+    padding: 20px 22px;
+  }
+  .cherry .feature h2 {
+    margin-top: 18px;
+  }
+  .cherry .feature .ipa {
+    margin-bottom: 18px;
+  }
+  .cherry .shelf .cover {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+  }
+  .cherry .shelf b {
+    font-size: clamp(13px, 3.6vw, 16px);
+  }
+  .cherry .shelf small {
+    font-size: clamp(11px, 3vw, 13px);
+    margin-top: 3px;
+  }
+}
+@media (max-width: 680px) and (max-height: 740px) {
+  .cherry .stack {
+    margin-block: 12px;
+  }
+  .cherry .feature {
+    padding: 16px 20px;
+  }
+  .cherry .feature h2 {
+    margin-top: 10px;
+  }
+  .cherry .feature .ipa {
+    margin-bottom: 10px;
+  }
+  .cherry .shelf .bookrow {
+    padding-block: 10px;
+    gap: 6px;
+  }
+}
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  :root.cherry,
+  .cherry .feature {
+    --glass: #fff6faef;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root.cherry,
+  .cherry .feature {
+    --glass: #fff6fa;
+  }
+  .cherry body::before,
+  .cherry body::after {
+    display: none;
+  }
+}
