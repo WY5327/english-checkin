@@ -30,12 +30,18 @@
   min-width: 0;
   max-width: 88%;
 }
-.chat-message.user {
-  align-self: flex-end;
+.chat-message.user,
+.chat-message.assistant {
   display: flex;
   align-items: flex-start;
   gap: 8px;
+}
+.chat-message.user {
+  align-self: flex-end;
   max-width: 96%;
+}
+.chat-copy {
+  min-width: 0;
 }
 .chat-message small {
   width: fit-content;
@@ -97,6 +103,15 @@
 .chat-avatar img {
   object-fit: cover;
 }
+.assistant-avatar {
+  background: #c4266b;
+}
+.assistant-avatar img {
+  width: 58%;
+  height: 58%;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+}
 .chat-status {
   padding: 6px 14px 0;
   background: #f9bed7;
@@ -156,6 +171,19 @@
   height: 48px;
   padding: 0;
 }
+.ai-launcher,
+.ai-dialog-header {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.ai-launcher:hover {
+  transform: none;
+}
+.ai-launcher.dragging,
+.ai-dialog-header.dragging {
+  cursor: grabbing;
+}
 #ai-dialog {
   position: fixed;
   inset: auto max(14px, env(safe-area-inset-right)) max(82px, env(safe-area-inset-bottom)) auto;
@@ -180,7 +208,11 @@
   background: #34152026;
 }
 .ai-dialog-header {
-  padding: 6px 10px 6px 16px;
+  gap: 10px;
+  padding: 6px 10px 6px 14px;
+}
+.ai-dialog-header h3 {
+  margin-right: auto;
 }
 .ai-popup-content,
 .ai-popup-content .assistant-panel {

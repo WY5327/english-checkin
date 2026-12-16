@@ -1,4 +1,9 @@
+import gptMark from './gpt-mark.svg'
+
 type Message = { role: 'user' | 'assistant'; content: string }
+
+export const assistantName = '雨点'
+export const assistantAvatar = `<span class="chat-avatar assistant-avatar" aria-hidden="true"><img src="${gptMark}" alt=""></span>`
 
 const endpoint = import.meta.env.VITE_WORDMARK_AI_URL?.trim()
 let messages: Message[] = []
@@ -20,8 +25,11 @@ export function assistantChat(
             <span class="chat-avatar" role="img" aria-label="我的头像">${avatar}</span>
           </div>`
           : `<div class="chat-message assistant">
-            <small>学长的AI</small>
-            <div class="chat-bubble wrap">${escape(content)}</div>
+            ${assistantAvatar}
+            <div class="chat-copy">
+              <small>${assistantName}</small>
+              <div class="chat-bubble wrap">${escape(content)}</div>
+            </div>
           </div>`).join('')
         : '<p>可以用中文或英文提问。</p>'}
     </div>

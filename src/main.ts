@@ -4,7 +4,8 @@ import './personal.css'
 import './assistant.css'
 import './textbook.css'
 import { lessons } from './textbook'
-import { askAI, assistantChat, clearAI, updateAIDraft } from './assistant'
+import { askAI, assistantAvatar, assistantChat, assistantName, clearAI, updateAIDraft } from './assistant'
+import { createAssistantDrag } from './assistant-drag'
 import { avatarFrom, dailyStats, mistakes } from './personal'
 import {
   createIcons,
@@ -800,6 +801,14 @@ function account() {
  <p class="section">Wordmark　·　<a href="./ECDICT-LICENSE.txt">ECDICT 词库授权</a></p>`
 }
 const chatMarkup = () => assistantChat(esc, avatar())
+const launcherDrag = createAssistantDrag()
+const dialogDrag = createAssistantDrag()
+window.addEventListener('resize', () => {
+  const launcher = $('.ai-launcher')
+  const dialog = $('#ai-dialog')
+  if (launcher) launcherDrag.place(launcher)
+  if (dialog) dialogDrag.place(dialog)
+})
 function refreshChat(animateLatest = false) {
   for (const panel of app.querySelectorAll('.assistant-panel'))
     panel.outerHTML = chatMarkup()
@@ -847,13 +856,17 @@ function render(scroll = true) {
     aria-haspopup="dialog" aria-controls="ai-dialog" aria-label="打开 AI 聊天小窗"
     title="打开 AI 聊天小窗">${icon('message-circle')}</button>
   <dialog id="ai-dialog" aria-labelledby="ai-dialog-title">
-    <header class="row ai-dialog-header"><h3 id="ai-dialog-title">学长的AI</h3>${ib('closeAI', 'x', '关闭 AI 聊天小窗')}</header>
+    <header class="row ai-dialog-header">${assistantAvatar}<h3 id="ai-dialog-title">${assistantName}</h3>${ib('closeAI', 'x', '关闭 AI 聊天小窗')}</header>
     <div class="ai-popup-content"></div>
   </dialog>`
-  $<HTMLDialogElement>('#ai-dialog').onclose = () => {
+  const launcher = $('.ai-launcher')
+  const dialog = $<HTMLDialogElement>('#ai-dialog')
+  launcherDrag.attach(launcher, launcher)
+  dialogDrag.attach(dialog, $('.ai-dialog-header'))
+  dialog.onclose = () => {
     $('.ai-popup-content').replaceChildren()
     if (page === 'assistant') refreshChat()
-    $('.ai-launcher').focus({ preventScroll: true })
+    launcher.focus({ preventScroll: true })
   }
   if (page === 'library') results()
   draw()
@@ -981,7 +994,9 @@ async function action(a: string, v: string, form?: FormData) {
   switch (a) {
     case 'openAI': {
       $('.ai-popup-content').innerHTML = chatMarkup()
-      $<HTMLDialogElement>('#ai-dialog').showModal()
+      const dialog = $<HTMLDialogElement>('#ai-dialog')
+      dialog.showModal()
+      dialogDrag.place(dialog)
       draw()
       const log = $('#ai-dialog .chat-log')
       log.scrollTop = log.scrollHeight
